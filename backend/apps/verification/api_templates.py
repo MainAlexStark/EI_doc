@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from urllib.parse import quote
 
+from decimal import Decimal
+
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
 from rest_framework import status
@@ -11,7 +13,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.equipment import calc
+from apps.equipment import calc, expr
 from apps.verification import templates
 from apps.verification.models import Verification, VerificationTemplate
 
@@ -46,7 +48,8 @@ def template_json(t: VerificationTemplate, *, full: bool = False) -> dict:
             "modes": [{"key": m["key"], "label": m["label"], "setpoint": m["setpoint"]} for m in plan["modes"]],
             "points": [{"key": p["key"], "label": p.get("label") or p["key"]} for p in plan["points"]],
             "characteristics": [
-                {"key": c.get("key"), "label": c.get("label"), "text": c.get("text", ""), "per": c.get("per", "mode")}
+                {"key": c.get("key"), "label": c.get("label"), "text": c.get("text", ""), "per": c.get("per", "mode"),
+                 "tolerance": c.get("tolerance"), "tolerance_text": calc.plan_tolerance_text(c.get("tolerance") or {})}
                 for c in plan["characteristics"]
             ],
             # Условия сверх температуры/влажности/давления (они уже есть у поверки) — их вносит поверитель.
@@ -163,6 +166,7 @@ class VerificationTemplateView(APIView):
             if p["from_type"] and (verification.instrument.si_type.limits or {}).get(p["from_type"]) not in (None, "")
         }
         modes = []
+        grid = []
         if not missing:
             try:
                 plan = templates.resolve(template.plan, values)
@@ -173,6 +177,20 @@ class VerificationTemplateView(APIView):
                  "setpoint": calc.fmt(calc.number(m["setpoint"]), max(calc.places(calc.number(m["setpoint"])), 0))}
                 for m in plan["modes"]
             ]
+            # Поверяемые точки с допусками числами — форма «годно/негодно» показывает их поверителю.
+            for m in plan["modes"]:
+                env = {"setpoint": Decimal(m["setpoint"]), **{k: Decimal(v) for k, v in m["params"].items()}}
+                chars = []
+                for c in plan["characteristics"]:
+                    try:
+                        tol_text = calc.tolerance_text(calc.tolerance_values(c["tolerance"], env))
+                    except expr.ExprError:
+                        tol_text = calc.plan_tolerance_text(c["tolerance"])
+                    chars.append({"key": c["key"], "label": c["label"], "per": c["per"], "tolerance": tol_text})
+                grid.append({
+                    "key": m["key"], "label": m["label"], "setpoint": m["setpoint"],
+                    "points": [p["label"] for p in plan["points"]], "characteristics": chars,
+                })
         saved = verification.measurements if (verification.measurements or {}).get("engine") == templates.ENGINE else {}
         from apps.catalog import standard_kits
 
@@ -186,9 +204,9 @@ class VerificationTemplateView(APIView):
         return Response({
             "engine": templates.ENGINE, "template": template_json(template), "kits": kits,
             "params": {k: str(v) for k, v in values.items()}, "params_from_type": sorted(from_type),
-            "missing": [p["key"] for p in missing], "modes": modes,
-            "saved": {k: saved.get(k) for k in ("kind", "operations", "readings", "conditions", "manual_unsuitable",
-                                                 "manual_unsuitability_reason", "kit")} if saved else None,
+            "missing": [p["key"] for p in missing], "modes": modes, "grid": grid,
+            "saved": {k: saved.get(k) for k in ("kind", "operations", "readings", "verdicts", "conditions",
+                                                 "manual_unsuitable", "manual_unsuitability_reason", "kit")} if saved else None,
         })
 
     def get(self, request, pk: int):

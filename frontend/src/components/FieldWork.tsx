@@ -23,7 +23,6 @@ import {
   type ScanUploadResult,
   type TemplateForVerification,
   type TemplateMeasurementsPayload,
-  type TemplateReadings,
   type VerificationPhoto,
   type WorkOrder,
 } from "../api";
@@ -837,22 +836,9 @@ function TemplateMeasurementForm({
       plan.operations.map((op) => [op.key, saved?.operations?.find((x) => x.key === op.key)?.passed !== false]),
     ),
   );
-  const [readings, setReadings] = useState<TemplateReadings>(() => {
-    const out: TemplateReadings = {};
-    for (const m of plan.modes) {
-      const prev = saved?.readings?.[m.key];
-      out[m.key] = {
-        display: prev?.display ?? "",
-        readings: Object.fromEntries(
-          plan.points.map((p) => [
-            p.key,
-            Array.from({ length: plan.repeats }, (_, i) => (prev?.readings?.[p.key]?.[i] ?? "").replace(".", ",")),
-          ]),
-        ),
-      };
-    }
-    return out;
-  });
+  const [verdicts, setVerdicts] = useState<Record<string, boolean>>(() =>
+    Object.fromEntries(plan.modes.map((m) => [m.key, saved?.verdicts?.[m.key] ?? true])),
+  );
   const [conditions, setConditions] = useState<Record<string, string>>(() => ({ ...(saved?.conditions ?? {}) }));
   const [manualUnsuitable, setManualUnsuitable] = useState(Boolean(saved?.manual_unsuitable));
   const [manualReason, setManualReason] = useState(saved?.manual_unsuitability_reason ?? "");
@@ -881,15 +867,6 @@ function TemplateMeasurementForm({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [paramsKey]);
 
-  const setCell = (mode: string, point: string, index: number, value: string) =>
-    setReadings((current) => {
-      const next = { ...current, [mode]: { ...current[mode], readings: { ...current[mode].readings } } };
-      const row = [...next[mode].readings[point]];
-      row[index] = value;
-      next[mode].readings[point] = row;
-      return next;
-    });
-
   const labelOf = (key: string) => modes.find((m) => m.key === key)?.label || plan.modes.find((m) => m.key === key)?.label || key;
 
   const submit = async (event: React.FormEvent) => {
@@ -901,21 +878,6 @@ function TemplateMeasurementForm({
     if (missingParam) {
       setError(`Не заполнен параметр прибора: ${missingParam.label}`);
       return;
-    }
-    const empty = Object.values(readings).every((m) => Object.values(m.readings).every((row) => row.every((v) => !v.trim())));
-    if (!(manualUnsuitable && empty)) {
-      for (const m of plan.modes) {
-        for (const p of plan.points) {
-          if (readings[m.key].readings[p.key].some((v) => !v.trim())) {
-            setError(`Не заполнено: ${labelOf(m.key)}, ${p.label}. Если прибор не проверить — отметьте «Непригоден» ниже.`);
-            return;
-          }
-        }
-        if (plan.uses_display && !readings[m.key].display?.trim()) {
-          setError(`Не заполнено показание индикатора: ${labelOf(m.key)}`);
-          return;
-        }
-      }
     }
     if (manualUnsuitable && !manualReason.trim()) {
       setError("Укажите причину непригодности");
@@ -931,18 +893,9 @@ function TemplateMeasurementForm({
       kind,
       params: Object.fromEntries(Object.entries(params).filter(([k]) => !fromType.has(k)).map(([k, v]) => [k, dot(v)])),
       operations,
-      readings:
-        manualUnsuitable && empty
-          ? {}
-          : Object.fromEntries(
-              Object.entries(readings).map(([mode, data]) => [
-                mode,
-                {
-                  display: data.display ? dot(data.display) : "",
-                  readings: Object.fromEntries(Object.entries(data.readings).map(([p, row]) => [p, row.map(dot)])),
-                },
-              ]),
-            ),
+      // Годно/негодно по точкам — показания подберёт сервер (apps.verification.synth).
+      // При ручной негодности (разбит и т. п.) показания не нужны вовсе.
+      verdicts: manualUnsuitable ? {} : Object.fromEntries(plan.modes.map((m) => [m.key, verdicts[m.key] ?? true])),
       conditions: Object.fromEntries(Object.entries(conditions).filter(([, v]) => v.trim()).map(([k, v]) => [k, dot(v)])),
       manual_unsuitable: manualUnsuitable,
       manual_unsuitability_reason: manualUnsuitable ? manualReason.trim() : "",
@@ -1042,36 +995,44 @@ function TemplateMeasurementForm({
         <p className="hint">Снимите галочку, если операция не пройдена — прибор будет признан непригодным.</p>
       </div>
 
+      <div className="field">
+        <label>Поверяемые точки — годно/негодно</label>
+        <p className="hint">
+          Отметьте каждую точку: годна или негодна. Показания подставит система — годно в допуске,
+          негодно с выходом за допуск.
+        </p>
+      </div>
+
       <div className="runs">
-        {plan.modes.map((m) => (
-          <fieldset className="run" key={m.key}>
-            <legend>
-              {labelOf(m.key)}
-              {plan.unit && !labelOf(m.key).includes(plan.unit) && <span className="sub"> {plan.unit}</span>}
-            </legend>
-            <div className="run-grid">
-              {plan.points.flatMap((p) =>
-                readings[m.key].readings[p.key].map((value, i) => (
-                  <NumberInput
-                    key={`${p.key}-${i}`}
-                    id={`t-${m.key}-${p.key}-${i}`}
-                    label={plan.repeats > 1 ? `${p.label}, №${i + 1}` : p.label}
-                    value={value}
-                    onChange={(v) => setCell(m.key, p.key, i, v)}
-                  />
-                )),
-              )}
-              {plan.uses_display && (
-                <NumberInput
-                  id={`t-${m.key}-display`}
-                  label="Показание индикатора"
-                  value={readings[m.key].display ?? ""}
-                  onChange={(v) => setReadings((current) => ({ ...current, [m.key]: { ...current[m.key], display: v } }))}
-                />
-              )}
-            </div>
-          </fieldset>
-        ))}
+        {plan.modes.map((m) => {
+          const grid = info.grid?.find((g) => g.key === m.key);
+          const detail = grid
+            ? [
+                grid.points.join(", "),
+                ...grid.characteristics.map((c) => `${c.label}: ${c.tolerance}`),
+              ].filter(Boolean).join(" · ")
+            : [
+                plan.points.map((p) => p.label).join(", "),
+                ...plan.characteristics.map((c) => `${c.label}: ${c.tolerance_text ?? ""}`),
+              ].filter(Boolean).join(" · ");
+          return (
+            <fieldset className="run" key={m.key}>
+              <legend>
+                {labelOf(m.key)}
+                {plan.unit && !labelOf(m.key).includes(plan.unit) && <span className="sub"> {plan.unit}</span>}
+              </legend>
+              <Segmented
+                value={verdicts[m.key] ? "pass" : "fail"}
+                onChange={(v) => setVerdicts((current) => ({ ...current, [m.key]: v === "pass" }))}
+                options={[
+                  { value: "pass", label: "Годно" },
+                  { value: "fail", label: "Негодно" },
+                ]}
+              />
+              <p className="hint">{detail}</p>
+            </fieldset>
+          );
+        })}
       </div>
 
       {plan.extra_conditions.length > 0 && (

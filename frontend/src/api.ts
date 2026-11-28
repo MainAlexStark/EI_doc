@@ -774,7 +774,14 @@ export type VerificationTemplate = {
     operations: TemplateOperation[];
     modes: { key: string; label: string; setpoint: string }[];
     points: { key: string; label: string }[];
-    characteristics: { key: string; label: string; text: string; per: string }[];
+    characteristics: {
+      key: string;
+      label: string;
+      text: string;
+      per: string;
+      tolerance?: { kind: string; min?: string; max?: string; limit?: string };
+      tolerance_text?: string;
+    }[];
     extra_conditions: { key: string; label: string; unit: string }[];
     uses_display: boolean;
   };
@@ -785,6 +792,15 @@ export type VerificationTemplate = {
 
 export type TemplateReadings = Record<string, { readings: Record<string, string[]>; display?: string }>;
 
+/** Поверяемая точка с допусками числами — форма «годно/негодно» показывает их поверителю. */
+export type VerdictGrid = {
+  key: string;
+  label: string;
+  setpoint: string;
+  points: string[];
+  characteristics: { key: string; label: string; per: string; tolerance: string }[];
+};
+
 export type TemplateForVerification = {
   engine: "template" | "water_meter";
   template: VerificationTemplate | null;
@@ -793,10 +809,12 @@ export type TemplateForVerification = {
   params_from_type?: string[];
   missing?: string[];
   modes?: { key: string; label: string; setpoint: string }[];
+  grid?: VerdictGrid[];
   saved?: {
     kind?: string;
     operations?: { key: string; label: string; passed: boolean | null }[];
     readings?: TemplateReadings;
+    verdicts?: Record<string, boolean> | null;
     conditions?: Record<string, string>;
     manual_unsuitable?: boolean;
     manual_unsuitability_reason?: string;
@@ -820,7 +838,9 @@ export type TemplateMeasurementsPayload = {
   kind: "periodic" | "primary";
   params: Record<string, string>;
   operations: Record<string, boolean>;
-  readings: TemplateReadings;
+  readings?: TemplateReadings;
+  /** Годно/негодно по точкам — вместо readings; показания подберёт сервер. */
+  verdicts?: Record<string, boolean>;
   conditions?: Record<string, string>;
   manual_unsuitable?: boolean;
   manual_unsuitability_reason?: string;

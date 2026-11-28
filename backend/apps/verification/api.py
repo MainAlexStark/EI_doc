@@ -88,7 +88,7 @@ class VerificationMeasurementsView(APIView):
         verification = get_object_or_404(
             Verification.objects.select_related("instrument__si_type__family"), pk=pk
         )
-        if templates.uses_template(verification) or "readings" in request.data:
+        if templates.uses_template(verification) or "readings" in request.data or "verdicts" in request.data:
             # Не счётчик воды — поверка по шаблону (apps.verification.templates).
             try:
                 return Response(templates.apply(verification, request.data))

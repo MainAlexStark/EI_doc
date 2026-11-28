@@ -285,6 +285,11 @@ async function offlineTemplateInfo(v: CachedVerification): Promise<TemplateForVe
       fromType.push(p.key);
     }
   }
+  const modeLabels = template.plan.modes.map((m) => ({
+    key: m.key,
+    label: (m.label || m.setpoint).replace("{setpoint}", m.setpoint).replace("{unit}", template.plan.unit),
+    setpoint: m.setpoint,
+  }));
   return {
     engine: "template",
     template,
@@ -292,10 +297,13 @@ async function offlineTemplateInfo(v: CachedVerification): Promise<TemplateForVe
     params_from_type: fromType,
     missing: template.plan.params.filter((p) => !(p.key in params)).map((p) => p.key),
     // Без связи точки не пересчитать по формуле — показываем подпись из шаблона.
-    modes: template.plan.modes.map((m) => ({
-      key: m.key,
-      label: (m.label || m.setpoint).replace("{setpoint}", m.setpoint).replace("{unit}", template.plan.unit),
-      setpoint: m.setpoint,
+    modes: modeLabels,
+    grid: modeLabels.map((m) => ({
+      ...m,
+      points: template.plan.points.map((p) => p.label),
+      characteristics: template.plan.characteristics.map((c) => ({
+        key: c.key, label: c.label, per: c.per, tolerance: c.tolerance_text ?? "",
+      })),
     })),
     saved: null,
   };

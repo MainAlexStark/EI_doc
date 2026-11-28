@@ -33,6 +33,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.equipment import calc, expr, layout
+from apps.verification import synth
 from apps.verification.models import (
     Verification,
     VerificationStatus,
@@ -299,7 +300,9 @@ def apply(verification: Verification, payload: dict) -> dict:
     """Записать данные поверителя по шаблону и посчитать результат.
 
     payload: {template_id?, kind?, params{ключ: число}, operations{ключ: bool}, readings{режим: {readings:
-    {величина: [отсчёты]}, display?}}, conditions?{ключ: число}, manual_unsuitable?, manual_unsuitability_reason?}
+    {величина: [отсчёты]}, display?}} ИЛИ verdicts{режим: bool} — годно/негодно по точкам, показания
+    подбираются сами (apps.verification.synth); conditions?{ключ: число}, manual_unsuitable?,
+    manual_unsuitability_reason?}
     """
     if hasattr(verification, "protocol") and verification.protocol.is_sealed:
         raise MeasurementInputError(
@@ -337,6 +340,14 @@ def apply(verification: Verification, payload: dict) -> dict:
         raise MeasurementInputError("Отметьте операции поверки: " + ", ".join(not_marked))
 
     readings = payload.get("readings") if isinstance(payload.get("readings"), dict) else {}
+    verdicts = payload.get("verdicts") if isinstance(payload.get("verdicts"), dict) else {}
+    if verdicts and not readings:
+        # Поверитель отметил годно/негодно по точкам — показания подбираем сами,
+        # а вердикт по-прежнему выводится из чисел (apps.verification.synth).
+        try:
+            readings = synth.synthesize(plan, verdicts)
+        except synth.SynthError as exc:
+            raise MeasurementInputError(str(exc)) from exc
     try:
         clean, missing_cells = calc.clean_measurements(plan, readings)
     except calc.PlanError as exc:
@@ -381,7 +392,9 @@ def apply(verification: Verification, payload: dict) -> dict:
         "engine": ENGINE,
         "template": {"id": template.pk, "title": template.title, "updated_at": template.updated_at.isoformat()},
         "kind": kind, "params": {k: str(v) for k, v in values.items()}, "plan": plan,
-        "operations": operations, "readings": clean, "conditions": conditions,
+        "operations": operations, "readings": clean,
+        "verdicts": {str(k): bool(v) for k, v in verdicts.items()} if verdicts else None,
+        "conditions": conditions,
         "manual_unsuitable": manual, "manual_unsuitability_reason": manual_reason,
         "kit": kit, "source": payload.get("source") or "manual",
     }
