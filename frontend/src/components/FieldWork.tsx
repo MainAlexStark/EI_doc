@@ -539,10 +539,17 @@ function MeasurementForm({
   const [unitType, setUnitType] = useState("");
   const [waterTemp, setWaterTemp] = useState("");
   const [method, setMethod] = useState<VolumeMethod>("readings");
+  // Как в поверке по шаблону: по умолчанию поверитель отмечает годно/негодно по режимам,
+  // а проливы подбирает сервер (apps.verification.synth_meter). Ручной ввод — запасной путь.
+  const [entry, setEntry] = useState<"verdict" | "manual">("verdict");
+  const [initialReading, setInitialReading] = useState("");
+  const [verdicts, setVerdicts] = useState<Record<string, boolean>>({ min: true, transition: true, max: true });
   const [checks, setChecks] = useState<Record<string, boolean>>(
     Object.fromEntries(Object.keys(layoutsInfo.checks).map((key) => [key, true])),
   );
   const modes = layoutsInfo.layouts[layout] ?? [];
+  // Режимы без повторов — в полной раскладке у каждого по три пролива, отметка одна на режим.
+  const uniqueModes = modes.filter((m, i) => modes.findIndex((x) => x.mode === m.mode) === i);
   const [rows, setRows] = useState<RowState[]>(() => modes.map(() => emptyRow()));
 
   useEffect(() => {
@@ -588,6 +595,46 @@ function MeasurementForm({
     setError("");
     setResult(null);
     setQueuedNotice(false);
+
+    if (entry === "verdict") {
+      if (!manualUnsuitable && !initialReading.trim()) {
+        setError("Укажите показания счётчика до поверки — с них начинается первый пролив");
+        return;
+      }
+      if (manualUnsuitable && !manualReason.trim()) {
+        setError("Укажите причину непригодности");
+        return;
+      }
+      setBusy(true);
+      try {
+        const payload: MeasurementsPayload = {
+          layout,
+          meter_class: meterClass,
+          checks,
+          unit_type: unitType || undefined,
+          water_temperature: waterTemp || undefined,
+          manual_unsuitable: manualUnsuitable,
+          manual_unsuitability_reason: manualUnsuitable ? manualReason.trim() : undefined,
+          rows: [],
+          // При ручной негодности (разбит и т. п.) проливы не нужны вовсе — показания до поверки
+          // всё равно отправляем, если внесены: тогда проливы подставятся и попадут в протокол.
+          verdicts:
+            manualUnsuitable && !initialReading.trim()
+              ? {}
+              : Object.fromEntries(uniqueModes.map((m) => [m.mode, verdicts[m.mode] ?? true])),
+          initial_reading: initialReading.trim() || undefined,
+        };
+        const outcome = await saveMeasurements(verification.client_id, payload);
+        if (outcome.queued) setQueuedNotice(true);
+        else setResult(outcome.result);
+        onSaved();
+      } catch (exc) {
+        setError(exc instanceof Error ? exc.message : "Не удалось сохранить измерения");
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
 
     const allRowsEmpty = rows.every((row) => !row.flow_rate.trim() && !row.volume_standard.trim());
     const incomplete = rows.findIndex(
@@ -685,6 +732,62 @@ function MeasurementForm({
       </div>
 
       <div className="field">
+        <label>Проливы</label>
+        <Segmented
+          value={entry}
+          onChange={setEntry}
+          options={[
+            { value: "verdict", label: "годно/негодно" },
+            { value: "manual", label: "внести вручную" },
+          ]}
+        />
+      </div>
+
+      {entry === "verdict" && (
+        <>
+          <div className="field" style={{ maxWidth: 320 }}>
+            <label htmlFor="fw-initial">
+              Показания счётчика до поверки, м³{!manualUnsuitable && <span className="req">*</span>}
+            </label>
+            <input
+              id="fw-initial"
+              className="big-input"
+              inputMode="decimal"
+              value={initialReading}
+              onChange={(e) => setInitialReading(e.target.value)}
+              placeholder="например 229,083"
+            />
+          </div>
+          <div className="field">
+            <label>Режимы — годно/негодно</label>
+            <p className="hint">
+              Отметьте каждый режим. Расход, показания и объём по эталону подставит система — годно в допуске,
+              негодно с выходом за допуск{layout === "extended9" ? " (на всех трёх проливах режима)" : ""}.
+            </p>
+          </div>
+          <div className="runs">
+            {uniqueModes.map((m) => (
+              <fieldset className="run" key={m.mode}>
+                <legend>
+                  {m.label} <span className="sub">{m.seconds} с</span>
+                </legend>
+                <Segmented
+                  value={verdicts[m.mode] ?? true ? "pass" : "fail"}
+                  onChange={(v) => setVerdicts((current) => ({ ...current, [m.mode]: v === "pass" }))}
+                  options={[
+                    { value: "pass", label: "Годно" },
+                    { value: "fail", label: "Негодно" },
+                  ]}
+                />
+              </fieldset>
+            ))}
+          </div>
+        </>
+      )}
+
+      {entry === "manual" && (
+      <>
+      <div className="field">
         <label>Объём по счётчику считаю</label>
         <Segmented
           value={method}
@@ -731,6 +834,8 @@ function MeasurementForm({
           );
         })}
       </div>
+      </>
+      )}
 
       <div className="field">
         <label>Проверки пройдены</label>
@@ -786,7 +891,11 @@ function MeasurementForm({
                 placeholder="выберите выше или впишите свою"
               />
             </div>
-            <p className="hint">Если снять измерения невозможно — оставьте проливы пустыми.</p>
+            <p className="hint">
+              {entry === "verdict"
+                ? "Если снять измерения невозможно — оставьте показания до поверки пустыми."
+                : "Если снять измерения невозможно — оставьте проливы пустыми."}
+            </p>
           </>
         )}
       </div>

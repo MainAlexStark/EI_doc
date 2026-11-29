@@ -218,6 +218,13 @@ def template_for(si_type) -> VerificationTemplate | None:
     )
 
 
+def is_water_meter(verification: Verification) -> bool:
+    """Счётчик воды — у него свой калькулятор (apps.verification.measurements), не шаблон."""
+    from apps.catalog.api_types import WATER_CALCULATOR
+
+    return verification.instrument.si_type.family.calculator_key == WATER_CALCULATOR
+
+
 def uses_template(verification: Verification) -> bool:
     """По шаблону — всё, кроме счётчиков воды (у них свой калькулятор), если шаблон для типа есть."""
     from apps.catalog.api_types import WATER_CALCULATOR

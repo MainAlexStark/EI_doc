@@ -729,6 +729,11 @@ export type MeasurementsPayload = {
   water_temperature?: string;
   checks?: Record<string, boolean>;
   rows: MeasurementRowPayload[];
+  /** Годно/негодно по режимам (min/transition/max) вместо rows — проливы подберёт сервер
+   * по правилам старых шаблонов (apps.verification.synth_meter). */
+  verdicts?: Record<string, boolean>;
+  /** Показания счётчика до поверки, м³ — начало первого пролива (для verdicts). */
+  initial_reading?: string;
   /** Непригоден не по расчётной погрешности (осмотр, повреждение и т. п.) —
    * тогда rows может быть пустым, прибор физически не проверить. */
   manual_unsuitable?: boolean;

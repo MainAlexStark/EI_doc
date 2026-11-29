@@ -24,6 +24,7 @@ from decimal import Decimal, InvalidOperation
 
 from django.db import transaction
 
+from apps.verification import synth_meter
 from apps.verification.calculators import water_meter as wm
 from apps.verification.models import Verification, VerificationStatus
 
@@ -214,10 +215,35 @@ def apply(verification: Verification, payload: dict) -> Applied:
         )
 
     checks = {key: bool(payload.get("checks", {}).get(key, True)) for key in wm.CHECKS}
-    measurements, stored, needs_review = build_rows(payload)
 
     manual_unsuitable = bool(payload.get("manual_unsuitable"))
     manual_reason = (payload.get("manual_unsuitability_reason") or "").strip()
+
+    # Годно/негодно по режимам вместо проливов — проливы подбираем сами по правилам
+    # старых шаблонов (apps.verification.synth_meter); годность всё равно выводится из чисел.
+    verdicts = payload.get("verdicts") if isinstance(payload.get("verdicts"), dict) else {}
+    verdicts = {str(k): bool(v) for k, v in verdicts.items() if k in wm.MODES}
+    initial_reading = str(payload.get("initial_reading") or "").strip()
+    if verdicts and not payload.get("rows"):
+        if not initial_reading:
+            raise MeasurementInputError(
+                "Укажите показания счётчика до поверки — с них начинается первый пролив"
+            )
+        try:
+            payload = {
+                **payload,
+                "source": SOURCE_MANUAL,
+                "rows": synth_meter.synthesize(
+                    payload.get("layout") or wm.LAYOUT_COMPACT, limits, meter_class,
+                    initial_reading, verdicts, seed=f"meter:{verification.pk}",
+                ),
+            }
+        except synth_meter.SynthError as exc:
+            raise MeasurementInputError(str(exc)) from exc
+    else:
+        verdicts = {}
+
+    measurements, stored, needs_review = build_rows(payload)
 
     if measurements:
         try:
@@ -261,6 +287,10 @@ def apply(verification: Verification, payload: dict) -> Applied:
         "unit_type": payload.get("unit_type") or None,
         "checks": checks,
         "rows": stored,
+        # Отметки «годно/негодно» по режимам, если проливы подставлены по ним, и
+        # показания до поверки — чтобы форма могла восстановить ввод.
+        "verdicts": verdicts or None,
+        "initial_reading": initial_reading if verdicts else None,
         # Ручная негодность — не по расчётной погрешности (осмотр, повреждение
         # и т. п.), см. apply(). Хранится отдельно от checks, чтобы форма ввода
         # могла восстановить состояние при повторном открытии поверки.

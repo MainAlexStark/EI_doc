@@ -60,6 +60,15 @@ class MeasurementsSerializer(serializers.Serializer):
     # прибор негоден и физически не прогнать через измерения (разбит и т. п.).
     # Во всех остальных случаях build_rows() сам требует ровно len(LAYOUTS[layout]).
     rows = MeasurementRowSerializer(many=True, required=False, default=list)
+    verdicts = serializers.DictField(
+        child=serializers.BooleanField(), required=False, default=dict,
+        help_text=f"Годно/негодно по режимам ({', '.join(wm.MODES)}) вместо rows — проливы "
+                  "подберёт сервер (apps.verification.synth_meter)",
+    )
+    initial_reading = serializers.CharField(
+        required=False, allow_blank=True, default="",
+        help_text="Показания счётчика до поверки, м³ — начало первого пролива (для verdicts)",
+    )
     manual_unsuitable = serializers.BooleanField(
         required=False, default=False,
         help_text="Непригоден не по расчётной погрешности, а по другой причине "
@@ -88,7 +97,9 @@ class VerificationMeasurementsView(APIView):
         verification = get_object_or_404(
             Verification.objects.select_related("instrument__si_type__family"), pk=pk
         )
-        if templates.uses_template(verification) or "readings" in request.data or "verdicts" in request.data:
+        if templates.uses_template(verification) or "readings" in request.data or (
+            "verdicts" in request.data and not templates.is_water_meter(verification)
+        ):
             # Не счётчик воды — поверка по шаблону (apps.verification.templates).
             try:
                 return Response(templates.apply(verification, request.data))
