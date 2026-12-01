@@ -332,9 +332,13 @@ export default function App() {
 
   const currentHub = HUB_OF.get(current) ?? HUBS[0];
   const tabsHere = hubTabs(currentHub, access);
-  const hubCount = (hub: HubDef) => hub.tabs.reduce((sum, [key]) => sum + (counts[key] ?? 0), 0);
+  const hubCount = (hub: HubDef) => hubTabs(hub, access).reduce((sum, [key]) => sum + (counts[key] ?? 0), 0);
   const attention = (hub: HubDef) => hub.key === "requests" || hub.key === "mail";
 
+  const hubDigit = (hub: HubDef) => {
+    const index = visibleHubs.indexOf(hub);
+    return index >= 0 && index < 9 ? index + 1 : null;
+  };
   const hubItem = (hub: HubDef, variant: "side" | "sheet" = "side") => {
     const count = hubCount(hub);
     const active = hub.key === currentHub.key;
@@ -344,7 +348,7 @@ export default function App() {
         key={hub.key}
         className={`side-item ${active ? "active" : ""}`}
         aria-current={active ? "page" : undefined}
-        title={mini && variant === "side" ? hub.title : undefined}
+        title={variant === "side" ? `${hub.title}${hubDigit(hub) ? ` — клавиша ${hubDigit(hub)}` : ""}` : undefined}
         onClick={() => openHub(hub)}
       >
         <Icon name={hub.icon} />

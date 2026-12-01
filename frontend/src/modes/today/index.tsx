@@ -101,7 +101,8 @@ export default function TodayMode({ me, isManager, isControl, isReviewer, go }: 
   return (
     <div className="today">
       <header className="today-hello">
-        <h2>{greeting()}{name ? `, ${name}` : ""}</h2>
+        {/* На главной без вкладок заголовок шапки скрыт — тогда приветствие и есть h1 */}
+        {isControl ? <h2>{greeting()}{name ? `, ${name}` : ""}</h2> : <h1>{greeting()}{name ? `, ${name}` : ""}</h1>}
         <p>
           <span className="today-date">{dateText}</span>
         </p>

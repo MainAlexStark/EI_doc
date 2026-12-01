@@ -2,7 +2,7 @@
 
 .today { max-width: 1180px; padding-top: 6px; }
 .today-hello { margin: 0 0 22px; }
-.today-hello h2 { margin: 0; font-size: 24px; line-height: 1.15; font-weight: 650; letter-spacing: -0.025em; }
+.today-hello :is(h1, h2) { margin: 0; font-size: 24px; line-height: 1.15; font-weight: 650; letter-spacing: -0.025em; }
 .today-hello p { margin: 6px 0 0; display: flex; gap: 14px; align-items: center; flex-wrap: wrap; color: var(--graphite); font-size: 15px; }
 .today-date::first-letter { text-transform: uppercase; }
 .today-hello button.link { display: inline-flex; gap: 4px; font-size: 14px; }
@@ -96,7 +96,7 @@ a.mode-index-row:hover { color: var(--ink); }
 }
 @media (max-width: 760px) {
   .today-hello { margin-bottom: 16px; }
-  .today-hello h2 { font-size: 22px; }
+  .today-hello :is(h1, h2) { font-size: 22px; }
   .today-day { padding: 16px; border-radius: 16px; }
   .today-readings { border-radius: 16px; }
   .reading { flex-direction: column; }
@@ -132,6 +132,7 @@ a.mode-index-row:hover { color: var(--ink); }
   .quick-actions { gap: 8px; margin-bottom: 14px; }
   .quick-action { gap: 10px; min-height: 56px; padding: 10px; border-radius: 12px; }
   .qa-icon { width: 32px; height: 32px; }
-  .qa-text b { font-size: 14px; line-height: 1.25; }
+  .qa-text b { font-size: 13.5px; line-height: 1.25; overflow-wrap: anywhere; }
+  .qa-text { flex: 1; }
   .qa-text span { display: none; }
 }

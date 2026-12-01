@@ -405,8 +405,11 @@ a.menu-item:hover { background: var(--accent); color: var(--on-accent); }
   .page-head.v3 .titles { min-width: 0; width: 100%; }
   .hub-tabs { margin: 10px -16px 0; padding: 0 16px; }
   .hub-tabs button { min-height: 38px; font-size: 15px; }
-  .app.v3 .page-head .head-search { position: absolute; right: 12px; top: 12px; }
-  .app.v3 .page-head { position: relative; }
+  /* поиск — справа от заголовка, только когда под ним вкладки; иначе остаётся в потоке */
+  .app.v3 .page-head:has(.hub-tabs) { position: relative; }
+  .app.v3 .page-head:has(.hub-tabs) .head-search { position: absolute; right: 12px; top: 12px; }
+  .app.v3 .page-head .head-search { margin-left: auto; }
+  .app.v3 .page-head.is-today { padding: 8px 12px 0; min-height: 0; justify-content: flex-end; }
 }
 /* открыта панель справа — тосты уходят влево, чтобы не закрывать её кнопки */
 @media (min-width: 761px) { body:has(.sheet-layer.right) .toaster { right: auto; left: 20px; align-items: flex-start; } }

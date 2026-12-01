@@ -9,7 +9,8 @@
 from datetime import time, timedelta
 from decimal import Decimal
 
-from django.core.management.base import BaseCommand
+from django.conf import settings
+from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.utils import timezone
 
@@ -47,8 +48,13 @@ REQUESTS = [
 class Command(BaseCommand):
     help = "Демо-данные для проверки интерфейса (только разработка)"
 
+    def add_arguments(self, parser):
+        parser.add_argument("--force", action="store_true", help="Запустить не на SQLite (только для тестовых стендов)")
+
     @transaction.atomic
     def handle(self, *args, **options):
+        if "sqlite" not in settings.DATABASES["default"]["ENGINE"] and not options["force"]:
+            raise CommandError("seed_showcase — только для локальной базы SQLite: на боевой он перепишет сотрудников и наряды")
         today = timezone.localdate()
         now = timezone.now()
 
@@ -57,11 +63,10 @@ class Command(BaseCommand):
             user, _ = User.objects.get_or_create(email=email, defaults={"role": role})
             last, first, *_ = full_name.split()
             user.role, user.first_name, user.last_name = role, first, last
-            if not user.has_usable_password():
+            if _:
                 user.set_password("demo12345")
-            user.set_password("demo12345")
             user.save()
-            employee = Employee.objects.filter(user=user).first() or Employee.objects.filter(tab_number=tab).first()
+            employee = Employee.objects.filter(user=user).first()
             if employee is None:
                 employee = Employee(user=user, tab_number=tab)
             employee.user = user
@@ -224,7 +229,8 @@ class Command(BaseCommand):
             )
 
         # Как в logistics.service.add_stop: у каждого адреса — свой наряд, иначе «Поверять» некуда открыть.
-        for stop in TripStop.objects.filter(work_order__isnull=True).select_related("trip"):
+        seeded = ["Киров · Иванов", "Яранск · Кузнецова", "Киров · Смирнов", "Слободской район"]
+        for stop in TripStop.objects.filter(work_order__isnull=True, trip__title__in=seeded).select_related("trip"):
             stop.work_order = WorkOrder.objects.create(
                 client=stop.client, site=stop.site, assigned_employee=stop.trip.lead,
                 scheduled_date=stop.planned_date, note=f"Командировка: {stop.trip.title}",
