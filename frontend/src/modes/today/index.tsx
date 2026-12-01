@@ -11,9 +11,8 @@ import {
 import { fetchOverview, type Overview } from "../../dispatchApi";
 import { addresses, dateRange, daysUntil, instruments, plural, today as todayIso } from "../../components/tripUtil";
 import Icon, { type IconName } from "../../ui/Icon";
-import Kbd from "../../ui/Kbd";
 import { Skeleton } from "../../ui/Skeleton";
-import { SECTION_BY_KEY, SITE_URL } from "../registry";
+import { SECTION_BY_KEY } from "../registry";
 import type { ModeProps, SectionKey } from "../types";
 import "./today.css";
 
@@ -97,16 +96,13 @@ export default function TodayMode({ me, isManager, isControl, isReviewer, go }: 
   return (
     <div className="today">
       <header className="today-hello">
-        <h1>{greeting()}{name ? `, ${name}` : ""}</h1>
+        <h2>{greeting()}{name ? `, ${name}` : ""}</h2>
         <p>
           <span className="today-date">{dateText}</span>
-          {isControl && (
-            <button type="button" className="link" onClick={() => go("control")}>
-              Панель фирмы <Icon name="arrowRight" size={14} />
-            </button>
-          )}
         </p>
       </header>
+
+      <QuickActions go={go} isManager={isManager} />
 
       <div className="today-grid">
         {isControl ? (
@@ -124,7 +120,6 @@ export default function TodayMode({ me, isManager, isControl, isReviewer, go }: 
         </div>
       </div>
 
-      <ModeIndex go={go} hide={["intake", "trips", "procurements", ...(isManager ? ["requests" as const] : []), ...(isReviewer ? ["si-templates" as const] : []), ...(isControl ? [] : ["city" as const])]} isManager={isManager} />
     </div>
   );
 }
@@ -159,7 +154,6 @@ function CityDay({
             {loading ? <Skeleton width={160} height={12} /> : trip ? `${trip.title} · ${addresses(stops.length)}` : "Адресов на сегодня нет"}
           </div>
         </div>
-        <Kbd className="kbd-hint">1</Kbd>
       </div>
 
       {loading && (
@@ -266,7 +260,7 @@ function FirmDay({ overview, go }: { overview: Loaded<Overview>; go: ModeProps["
       {t && attention.length === 0 && <p className="day-note">Ничего не горит: заявки разобраны, задачи в сроке.</p>}
       <div className="day-actions">
         <button type="button" className="primary" onClick={() => go("control")}>
-          Открыть Панель <Icon name="arrowRight" size={16} />
+          По сотрудникам <Icon name="arrowRight" size={16} />
         </button>
         <button type="button" className="ghost" onClick={() => go("city")}>Карта выездов</button>
       </div>
@@ -297,7 +291,6 @@ function Reading({
         <span className="reading-title">
           <Icon name={icon} size={16} />
           {def?.title}
-          {def?.digit && <Kbd className="kbd-hint">{def.digit}</Kbd>}
         </span>
         <span className="reading-value">
           {loading ? <Skeleton width={56} height={30} radius={6} /> : <span className="data">{value}</span>}
@@ -447,34 +440,28 @@ function ReviewReading({ review, go }: { review: Loaded<number>; go: ModeProps["
 }
 
 // ---------------------------------------------------------------------------
-// Указатель остальных режимов — тихая линейка, не карточки
+// Быстрые действия — то, что делают чаще всего, крупными кнопками
 
-function ModeIndex({ go, hide, isManager }: { go: ModeProps["go"]; hide: SectionKey[]; isManager: boolean }) {
-  const keys: (SectionKey | "site")[] = ["city", "si-templates", "att-templates", "site", "journal"];
-  const rows = keys
-    .filter((key) => !hide.includes(key as SectionKey))
-    .map((key) => SECTION_BY_KEY.get(key)!)
-    .filter((def) => def && (def.key !== "att-templates" || isManager));
-  if (!rows.length) return null;
+function QuickActions({ go, isManager }: { go: ModeProps["go"]; isManager: boolean }) {
+  const actions: { label: string; hint: string; icon: IconName; run: () => void }[] = [
+    { label: "Записать клиента", hint: "звонок → адрес в день", icon: "phone", run: () => go("city", { action: "new-visit" }) },
+    { label: "Новая приёмка", hint: "принесли приборы", icon: "box", run: () => go("intake", { action: "new" }) },
+    { label: "Командировка", hint: "поездка на несколько дней", icon: "car", run: () => go("trips", { action: "new-trip" }) },
+    isManager
+      ? { label: "Разобрать заявки", hint: "входящие с сайта", icon: "inbox", run: () => go("requests") }
+      : { label: "Мои протоколы", hint: "журнал поверок", icon: "doc", run: () => go("journal") },
+  ];
   return (
-    <nav className="mode-index" aria-label="Другие режимы">
-      {rows.map((def) =>
-        def.href ? (
-          <a key={def.key} className="mode-index-row" href={SITE_URL} target="_blank" rel="noopener">
-            <Icon name={def.icon} size={18} />
-            <span className="grow"><b>{def.title}</b><span className="sub">{def.description}</span></span>
-            {def.digit && <Kbd className="kbd-hint">{def.digit}</Kbd>}
-            <Icon name="arrowUpRight" size={16} className="muted" />
-          </a>
-        ) : (
-          <button key={def.key} type="button" className="mode-index-row" onClick={() => go(def.key)}>
-            <Icon name={def.icon} size={18} />
-            <span className="grow"><b>{def.title}</b><span className="sub">{def.description}</span></span>
-            {def.digit && <Kbd className="kbd-hint">{def.digit}</Kbd>}
-            <Icon name="chevronRight" size={16} className="muted" />
-          </button>
-        ),
-      )}
-    </nav>
+    <div className="quick-actions" role="group" aria-label="Быстрые действия">
+      {actions.map((action) => (
+        <button type="button" key={action.label} className="quick-action" onClick={action.run}>
+          <span className="qa-icon"><Icon name={action.icon} size={20} /></span>
+          <span className="qa-text">
+            <b>{action.label}</b>
+            <span>{action.hint}</span>
+          </span>
+        </button>
+      ))}
+    </div>
   );
 }

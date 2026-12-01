@@ -127,6 +127,47 @@ export const SECTIONS: SectionDef[] = [
 
 export const SECTION_BY_KEY = new Map(SECTIONS.map((section) => [section.key, section]));
 
+// =====================================================================
+// v3 (30.11.2026): навигация по РАЗДЕЛАМ-ХАБАМ. Боковая панель — 5–9 понятных
+// пунктов вместо 17; родственные экраны — вкладками в шапке раздела.
+// Ключи экранов (#/city, #/journal…) не меняются — старые ссылки и go() работают.
+// =====================================================================
+
+export type HubKey = "home" | "requests" | "field" | "intake" | "journal" | "team" | "mail" | "reference" | "assistant";
+
+export type HubDef = {
+  key: HubKey;
+  title: string;
+  /** Подпись в таб-баре телефона. */
+  short: string;
+  icon: import("../ui/Icon").IconName;
+  /** «main» — повседневная работа, «more» — реже нужное. */
+  group: "main" | "more";
+  /** Экраны раздела по порядку вкладок: [ключ, подпись вкладки]. */
+  tabs: [SectionKey, string][];
+};
+
+export const HUBS: HubDef[] = [
+  { key: "home", title: "Главная", short: "Главная", icon: "home", group: "main", tabs: [["today", "Мой день"], ["control", "Вся фирма"]] },
+  { key: "requests", title: "Заявки", short: "Заявки", icon: "inbox", group: "main", tabs: [["requests", "Заявки"]] },
+  { key: "field", title: "Выезды", short: "Выезды", icon: "route", group: "main", tabs: [["city", "По городу"], ["trips", "Командировки"], ["procurements", "Закупки"]] },
+  { key: "intake", title: "Приёмки", short: "Приёмки", icon: "box", group: "main", tabs: [["intake", "Приёмки"]] },
+  { key: "journal", title: "Журнал", short: "Журнал", icon: "doc", group: "main", tabs: [["journal", "Протоколы"]] },
+  { key: "team", title: "Команда", short: "Команда", icon: "users", group: "more", tabs: [["tasks", "Задачи"], ["availability", "График"], ["staff", "Сотрудники"]] },
+  { key: "mail", title: "Почта", short: "Почта", icon: "mail", group: "more", tabs: [["mail", "Почта"]] },
+  { key: "reference", title: "Справочники", short: "Справочники", icon: "book", group: "more", tabs: [["si-types", "Типы СИ"], ["si-templates", "Шаблоны поверки"], ["att-templates", "Шаблоны аттестации"]] },
+  { key: "assistant", title: "Ассистент", short: "Ассистент", icon: "sparkle", group: "more", tabs: [["assistant", "Ассистент"]] },
+];
+
+export const HUB_OF = new Map<SectionKey, HubDef>(HUBS.flatMap((hub) => hub.tabs.map(([key]) => [key, hub] as const)));
+
+/** Видимые вкладки раздела для этой роли. */
+export const hubTabs = (hub: HubDef, access: Access) =>
+  hub.tabs.filter(([key]) => {
+    const section = SECTION_BY_KEY.get(key);
+    return !!section && isVisible(section, access);
+  });
+
 /** Старые адреса → новые ключи (ссылки в закладках и в коде старых экранов). */
 export const HASH_ALIASES: Record<string, SectionKey> = {
   "field-work": "intake",
@@ -136,11 +177,10 @@ export const HASH_ALIASES: Record<string, SectionKey> = {
 
 export const isVisible = (section: SectionDef, access: Access) => (section.visible ?? all)(access);
 
-/** Четыре режима в таб-баре телефона — по роли; остальное под «Ещё». */
-export function phoneTabs(access: Access): SectionKey[] {
-  if (access.isControl) return ["today", "requests", "intake", "city"];
-  if (access.isManager) return ["today", "requests", "intake", "procurements"];
-  return ["today", "city", "trips", "intake"];
+/** Четыре раздела в таб-баре телефона — по роли; остальное под «Ещё». */
+export function phoneHubs(access: Access): HubKey[] {
+  if (access.isManager) return ["home", "requests", "field", "intake"];
+  return ["home", "field", "intake", "journal"];
 }
 
 /** Куда попадает человек без раздела в адресе. */

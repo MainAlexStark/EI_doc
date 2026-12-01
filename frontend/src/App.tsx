@@ -7,8 +7,8 @@ import { registerDefaultSources } from "./modes/commandSources";
 import { countProgramsForReview } from "./modes/att-templates/api";
 import { registerTemplateSources } from "./modes/si-templates/commands";
 import { countTemplatesForReview } from "./modes/si-templates/api";
-import { HASH_ALIASES, SECTIONS, SECTION_BY_KEY, SITE_URL, homeFor, isVisible, phoneTabs } from "./modes/registry";
-import type { Access, GoOptions, ModeProps, SectionDef, SectionKey } from "./modes/types";
+import { HASH_ALIASES, HUBS, HUB_OF, SECTIONS, SECTION_BY_KEY, SITE_URL, homeFor, hubTabs, isVisible, phoneHubs, type HubDef } from "./modes/registry";
+import type { Access, GoOptions, ModeProps, SectionKey } from "./modes/types";
 import { CommandPalette, openCommandPalette, useCommands, type CommandItem } from "./ui/CommandPalette";
 import { EmptyState } from "./ui/EmptyState";
 import { HotkeyHelp, useHotkey } from "./ui/Hotkeys";
@@ -136,6 +136,17 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [me]);
 
+  // Раздел помнит последнюю вкладку: «Выезды» открываются там, где работали.
+  useEffect(() => {
+    const hub = HUB_OF.get(current);
+    if (!hub || hub.tabs.length < 2) return;
+    try {
+      localStorage.setItem(`ei_doc_hub_${hub.key}`, current);
+    } catch {
+      /* приватный режим */
+    }
+  }, [current]);
+
   const refreshCounts = useCallback(() => {
     if (!me) return;
     const next: Partial<Record<SectionKey, number>> = {};
@@ -222,15 +233,29 @@ export default function App() {
   const runPrimary = () => primary && emitModeAction(current, primary.action);
 
   // --- клавиши ------------------------------------------------------------
-  const digitModes = visibleSections.filter((section) => section.digit);
+  const visibleHubs = useMemo(() => HUBS.filter((hub) => hubTabs(hub, access).length > 0), [access]);
+  const openHub = useCallback(
+    (hub: HubDef) => {
+      const tabs = hubTabs(hub, access);
+      let last: string | null = null;
+      try {
+        last = localStorage.getItem(`ei_doc_hub_${hub.key}`);
+      } catch {
+        /* приватный режим */
+      }
+      const target = tabs.find(([key]) => key === last)?.[0] ?? (hub.key === "home" ? home : tabs[0]?.[0]);
+      if (target) go(target);
+    },
+    [access, go, home],
+  );
   useHotkey(
-    digitModes.map((section) => String(section.digit)),
+    visibleHubs.slice(0, 9).map((_, index) => String(index + 1)),
     (event) => {
       const digit = Number(event.code.startsWith("Digit") ? event.code.slice(5) : event.key);
-      const section = digitModes.find((item) => item.digit === digit);
-      if (section) go(section.key);
+      const hub = visibleHubs[digit - 1];
+      if (hub) openHub(hub);
     },
-    { enabled: authenticated, description: "Режимы 1…8", group: "Переходы" },
+    { enabled: authenticated, description: "Разделы 1…9", group: "Переходы" },
   );
   useHotkey("n", runPrimary, {
     enabled: authenticated && !!primary,
@@ -250,7 +275,6 @@ export default function App() {
       icon: section.icon,
       group: "Перейти",
       keywords: section.keywords,
-      hint: section.digit ? String(section.digit) : undefined,
       run: () => go(section.key),
     }));
     const action = (id: string, title: string, mode: SectionKey, act: string, icon: CommandItem["icon"], keywords = ""): CommandItem => ({
@@ -301,57 +325,48 @@ export default function App() {
   const ModeComponent = currentDef.component;
   const modeProps: ModeProps = { me, isManager: access.isManager, isControl: access.isControl, isReviewer: access.isReviewer, go, refreshCounts };
 
-  const sideItem = (section: SectionDef, variant: "side" | "sheet" = "side") => {
-    const count = counts[section.key as SectionKey];
-    const active = section.key === current;
-    const label = <span className="label">{section.title}</span>;
-    const badge = count ? <span className={`count ${section.key === "requests" ? "badge" : ""}`}>{count}</span> : null;
-    const digit = section.digit && variant === "side" ? <Kbd className="side-digit kbd-hint">{section.digit}</Kbd> : null;
-    if (section.href) {
-      return (
-        <a key={section.key} className="side-item" href={section.href} target="_blank" rel="noopener" title={mini ? `${section.title} — в новой вкладке` : undefined}>
-          <Icon name={section.icon} />
-          {label}
-          <Icon name="arrowUpRight" size={14} className="side-ext" />
-          {digit}
-        </a>
-      );
-    }
+  const currentHub = HUB_OF.get(current) ?? HUBS[0];
+  const tabsHere = hubTabs(currentHub, access);
+  const hubCount = (hub: HubDef) => hub.tabs.reduce((sum, [key]) => sum + (counts[key] ?? 0), 0);
+  const attention = (hub: HubDef) => hub.key === "requests" || hub.key === "mail";
+
+  const hubItem = (hub: HubDef, variant: "side" | "sheet" = "side") => {
+    const count = hubCount(hub);
+    const active = hub.key === currentHub.key;
     return (
       <button
         type="button"
-        key={section.key}
+        key={hub.key}
         className={`side-item ${active ? "active" : ""}`}
         aria-current={active ? "page" : undefined}
-        title={mini ? section.title : undefined}
-        onClick={() => go(section.key)}
+        title={mini && variant === "side" ? hub.title : undefined}
+        onClick={() => openHub(hub)}
       >
-        <Icon name={section.icon} />
-        {label}
-        {badge}
-        {!badge && digit}
+        <Icon name={hub.icon} />
+        <span className="label">{hub.title}</span>
+        {count > 0 && <span className={`count ${attention(hub) ? "badge" : ""}`}>{count}</span>}
       </button>
     );
   };
 
-  const group = (name: SectionDef["group"]) => visibleSections.filter((section) => section.group === name);
-
-  const phoneKeys = phoneTabs(access).filter((key) => visibleSections.some((section) => section.key === key));
-  const phoneMain = phoneKeys.map((key) => SECTION_BY_KEY.get(key)!);
-  const phoneMore = visibleSections.filter((section) => !phoneKeys.includes(section.key as SectionKey));
-  const moreActive = phoneMore.some((section) => section.key === current);
-  const moreCount = phoneMore.reduce((sum, section) => sum + (counts[section.key as SectionKey] ?? 0), 0);
+  const mainHubs = visibleHubs.filter((hub) => hub.group === "main");
+  const moreHubs = visibleHubs.filter((hub) => hub.group === "more");
+  const phoneKeys = phoneHubs(access).filter((key) => visibleHubs.some((hub) => hub.key === key));
+  const phoneMain = phoneKeys.map((key) => visibleHubs.find((hub) => hub.key === key)!);
+  const phoneMore = visibleHubs.filter((hub) => !phoneKeys.includes(hub.key));
+  const moreActive = phoneMore.some((hub) => hub.key === currentHub.key);
+  const moreCount = phoneMore.reduce((sum, hub) => sum + hubCount(hub), 0);
 
   return (
     <PageActionsContext.Provider value={actionsSlot}>
-      <div className={`app ${mini ? "side-mini" : ""}`} data-section={current}>
+      <div className={`app v3 ${mini ? "side-mini" : ""}`} data-section={current} data-hub={currentHub.key}>
         <a className="skip-link" href="#main">К содержимому</a>
-        <nav className="sidebar" aria-label="Режимы и разделы">
+        <nav className="sidebar" aria-label="Разделы">
           <div className="brand">
             <div className="brand-mark" aria-hidden="true">ЕИ</div>
             <div className="brand-name">
-              EI_doc
-              <small>Единица Измерения</small>
+              Единица Измерения
+              <small>рабочий кабинет</small>
             </div>
             <button
               type="button"
@@ -364,19 +379,15 @@ export default function App() {
             </button>
           </div>
 
-          <button type="button" className="side-search" onClick={() => openCommandPalette()} title="Найти или сделать — ⌘K">
+          <button type="button" className="side-search" onClick={() => openCommandPalette()} title="Поиск по всему: номер, адрес, заказчик — Ctrl+K">
             <Icon name="search" size={16} />
-            <span className="label">Найти или сделать</span>
+            <span className="label">Поиск</span>
             <Kbd keys="mod+k" className="kbd-hint" />
           </button>
 
-          {group("home").map((section) => sideItem(section))}
-          <div className="side-group">Режимы</div>
-          {group("modes").map((section) => sideItem(section))}
-          <div className="side-group">Работа</div>
-          {group("work").map((section) => sideItem(section))}
-          {group("reference").length > 0 && <div className="side-group">Справочники</div>}
-          {group("reference").map((section) => sideItem(section))}
+          <div className="side-list">{mainHubs.map((hub) => hubItem(hub))}</div>
+          {moreHubs.length > 0 && <div className="side-sep" role="separator" />}
+          <div className="side-list">{moreHubs.map((hub) => hubItem(hub))}</div>
           <div className="spacer" />
           {displayName && (
             <div className="side-me">
@@ -418,13 +429,34 @@ export default function App() {
         </nav>
 
         <div className="workspace" ref={workspaceRef}>
-          <header className={`page-head ${flush ? "compact" : ""} ${current === "today" ? "is-today" : ""}`} ref={headRef}>
+          <header className={`page-head v3 ${flush ? "compact" : ""} ${current === "today" && tabsHere.length < 2 ? "is-today" : ""}`} ref={headRef}>
             <div className="titles">
-              <h1>{currentDef.title}</h1>
-              {subtitle && <div className="subtitle">{subtitle}</div>}
+              <h1>{tabsHere.length > 1 ? currentHub.title : currentDef.title}</h1>
+              {tabsHere.length > 1 ? (
+                <div className="hub-tabs" role="tablist" aria-label={currentHub.title}>
+                  {tabsHere.map(([key, label]) => {
+                    const count = counts[key];
+                    return (
+                      <button
+                        type="button"
+                        role="tab"
+                        key={key}
+                        aria-selected={key === current}
+                        className={key === current ? "active" : ""}
+                        onClick={() => go(key)}
+                      >
+                        {label}
+                        {count ? <span className="hub-tab-count">{count}</span> : null}
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                subtitle && <div className="subtitle">{subtitle}</div>
+              )}
             </div>
             <div className="page-actions" ref={setActionsSlot} />
-            <button type="button" className="icon-btn phone-only head-search" onClick={() => openCommandPalette()} aria-label="Поиск и команды">
+            <button type="button" className="icon-btn phone-only head-search" onClick={() => openCommandPalette()} aria-label="Поиск">
               <Icon name="search" size={20} />
             </button>
           </header>
@@ -447,12 +479,13 @@ export default function App() {
 
         <Sheet open={moreOpen} onClose={() => setMoreOpen(false)} side="bottom" size="sm" className="more-panel" title="Ещё">
           <div className="more-list">
-            {phoneMore.map((section) => sideItem(section, "sheet"))}
+            {phoneMore.map((hub) => hubItem(hub, "sheet"))}
             <div className="menu-sep" />
-            <button type="button" className="side-item" onClick={() => { setMoreOpen(false); openCommandPalette(); }}>
-              <Icon name="search" />
-              <span className="label">Найти или сделать</span>
-            </button>
+            <a className="side-item" href={SITE_URL} target="_blank" rel="noopener">
+              <Icon name="globe" />
+              <span className="label">Сайт фирмы</span>
+              <Icon name="arrowUpRight" size={14} className="side-ext" />
+            </a>
             {displayName && (
               <button type="button" className="side-item" onClick={() => { setMoreOpen(false); setProfileOpen(true); }}>
                 <Icon name="lock" />
@@ -468,23 +501,27 @@ export default function App() {
           </div>
         </Sheet>
 
-        <nav className="tabbar" aria-label="Главные режимы">
+        <nav className="tabbar" aria-label="Главные разделы">
           <div className="tabs glass">
-            {phoneMain.map((section) => (
-              <button
-                type="button"
-                key={section.key}
-                className={`tab ${current === section.key && !moreOpen ? "active" : ""}`}
-                aria-current={current === section.key ? "page" : undefined}
-                onClick={() => go(section.key)}
-              >
-                <span className="tab-icon">
-                  <Icon name={section.icon} size={22} />
-                  {counts[section.key as SectionKey] ? <span className="tab-badge">{counts[section.key as SectionKey]}</span> : null}
-                </span>
-                {section.short}
-              </button>
-            ))}
+            {phoneMain.map((hub) => {
+              const count = hubCount(hub);
+              const active = currentHub.key === hub.key && !moreOpen;
+              return (
+                <button
+                  type="button"
+                  key={hub.key}
+                  className={`tab ${active ? "active" : ""}`}
+                  aria-current={active ? "page" : undefined}
+                  onClick={() => openHub(hub)}
+                >
+                  <span className="tab-icon">
+                    <Icon name={hub.icon} size={22} />
+                    {count ? <span className="tab-badge">{count}</span> : null}
+                  </span>
+                  {hub.short}
+                </button>
+              );
+            })}
             <button
               type="button"
               className={`tab ${moreActive || moreOpen ? "active" : ""}`}
@@ -594,6 +631,11 @@ function AccountMenu({
         ))}
       </div>
       <div className="menu-sep" />
+      <a className="menu-item" role="menuitem" href={SITE_URL} target="_blank" rel="noopener" onClick={onClose}>
+        <Icon name="globe" size={16} />
+        Сайт фирмы
+        <Icon name="arrowUpRight" size={14} className="menu-kbd" />
+      </a>
       <button type="button" className="menu-item" role="menuitem" onClick={onProfile}>
         <Icon name="lock" size={16} />
         Профиль и пароль

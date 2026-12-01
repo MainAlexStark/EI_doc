@@ -353,3 +353,58 @@ main { view-transition-name: ei-main; }
 button.primary .spinner { border-color: rgba(255, 255, 255, 0.35); border-top-color: var(--on-accent); }
 /* пока старые экраны ставят своё главное действие в шапку — на телефоне его заменяет большая кнопка */
 @media (max-width: 760px) { .app:has(.mode-fab) .page-actions > button.primary { display: none; } }
+
+/* =====================================================================
+   v3 (30.11.2026): разделы-хабы. Меньше пунктов, крупнее цели,
+   родственные экраны — вкладками в шапке.
+   ===================================================================== */
+.app.v3 .sidebar { width: 236px; flex-basis: 236px; padding: 14px 12px; gap: 2px; }
+.app.v3 .brand-name { font-size: 13px; font-weight: 650; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.app.v3 .brand-name small { font-weight: 450; }
+.app.v3 .side-search { min-height: 38px; margin-bottom: 14px; border-radius: 10px; }
+.app.v3 .side-search .kbd-hint { opacity: 0; transition: opacity var(--dur-1) ease; }
+.app.v3 .side-search:hover .kbd-hint, .app.v3 .side-search:focus-visible .kbd-hint { opacity: 1; }
+.side-list { display: flex; flex-direction: column; gap: 2px; }
+.side-sep { height: 1px; background: var(--rule); margin: 12px 8px; }
+.app.v3 .side-item { min-height: 40px; font-size: 14.5px; padding: 0 10px; border-radius: 10px; }
+.app.v3 .side-item .icon { width: 19px; height: 19px; }
+.app.v3 .side-item .count { margin-left: auto; font-size: 12px; font-weight: 600; color: var(--graphite); }
+.app.v3 .side-item .count.badge { color: #1c1300; padding: 0 7px; border-radius: 10px; line-height: 20px; }
+.app.v3 .side-item.active::before { left: -12px; }
+.app.v3.side-mini .sidebar { width: 64px; flex-basis: 64px; }
+.app.v3.side-mini .side-sep { width: 24px; margin: 10px auto; }
+.app.v3.side-mini .side-item .count:not(.badge) { display: none; }
+.app.v3.side-mini .side-item .count.badge { position: absolute; top: 2px; right: 2px; min-width: 16px; line-height: 16px; font-size: 10px; padding: 0 4px; }
+
+/* шапка: заголовок раздела + вкладки под ним */
+.page-head.v3 { align-items: flex-end; padding-top: 24px; padding-bottom: 12px; }
+.page-head.v3 h1 { font-size: 26px; }
+.hub-tabs {
+  display: flex; gap: 4px; margin-top: 12px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.hub-tabs::-webkit-scrollbar { display: none; }
+.hub-tabs button {
+  flex: 0 0 auto; min-height: 34px; padding: 0 14px; border-radius: 999px; font-size: 14px; font-weight: 550;
+  background: transparent; color: var(--graphite); border: 1px solid var(--rule); gap: 6px;
+}
+.hub-tabs button:hover:not(:disabled) { background: var(--hover); color: var(--ink); }
+.hub-tabs button.active, .hub-tabs button.active:hover:not(:disabled) {
+  background: var(--ink); color: var(--paper); border-color: var(--ink);
+}
+.hub-tab-count {
+  min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; font-size: 11px; font-weight: 700; line-height: 18px;
+  background: var(--signal); color: #1c1300; text-align: center;
+}
+a.menu-item { display: flex; align-items: center; gap: 10px; text-decoration: none; color: inherit; }
+a.menu-item:hover { background: var(--accent); color: var(--on-accent); }
+
+@media (max-width: 760px) {
+  .page-head.v3 { padding: 14px 16px 8px; align-items: flex-start; }
+  .page-head.v3 h1 { font-size: 26px; }
+  .page-head.v3 .titles { min-width: 0; width: 100%; }
+  .hub-tabs { margin: 10px -16px 0; padding: 0 16px; }
+  .hub-tabs button { min-height: 38px; font-size: 15px; }
+  .app.v3 .page-head .head-search { position: absolute; right: 12px; top: 12px; }
+  .app.v3 .page-head { position: relative; }
+}

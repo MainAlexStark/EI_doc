@@ -2,7 +2,7 @@
 
 .today { max-width: 1180px; padding-top: 6px; }
 .today-hello { margin: 0 0 22px; }
-.today-hello h1 { margin: 0; font-size: 30px; line-height: 1.15; font-weight: 650; letter-spacing: -0.025em; }
+.today-hello h2 { margin: 0; font-size: 24px; line-height: 1.15; font-weight: 650; letter-spacing: -0.025em; }
 .today-hello p { margin: 6px 0 0; display: flex; gap: 14px; align-items: center; flex-wrap: wrap; color: var(--graphite); font-size: 15px; }
 .today-date::first-letter { text-transform: uppercase; }
 .today-hello button.link { display: inline-flex; gap: 4px; font-size: 14px; }
@@ -96,7 +96,7 @@ a.mode-index-row:hover { color: var(--ink); }
 }
 @media (max-width: 760px) {
   .today-hello { margin-bottom: 16px; }
-  .today-hello h1 { font-size: 26px; }
+  .today-hello h2 { font-size: 22px; }
   .today-day { padding: 16px; border-radius: 16px; }
   .today-readings { border-radius: 16px; }
   .reading { flex-direction: column; }
@@ -105,3 +105,18 @@ a.mode-index-row:hover { color: var(--ink); }
   .mode-index { grid-template-columns: 1fr; }
   .day-stops .when { flex-basis: 84px; }
 }
+
+/* v3: быстрые действия */
+.quick-actions { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 0 0 18px; }
+.quick-action {
+  display: flex; align-items: center; gap: 12px; justify-content: flex-start; text-align: left;
+  min-height: 64px; padding: 12px 14px; border-radius: 14px; background: var(--surface);
+  border: 1px solid var(--rule); color: var(--ink); box-shadow: var(--shadow-sm);
+}
+.quick-action:hover:not(:disabled) { border-color: var(--accent); background: var(--surface); color: var(--ink); transform: translateY(-1px); }
+.qa-icon { width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; flex: 0 0 auto; background: var(--accent-soft); color: var(--accent); }
+.qa-text { display: flex; flex-direction: column; min-width: 0; }
+.qa-text b { font-size: 14.5px; font-weight: 600; }
+.qa-text span { font-size: 12.5px; color: var(--graphite); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 1100px) { .quick-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 760px) { .quick-action { min-height: 60px; padding: 10px 12px; } .qa-text span { white-space: normal; } }
