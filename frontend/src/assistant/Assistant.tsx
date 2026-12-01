@@ -177,7 +177,7 @@ function BuiltinAssistant() {
           <Icon name="book" size={16} />
           <span className="hide-phone">Контекст</span>
         </button>
-        <button type="button" className="primary" aria-label="Новый чат" onClick={() => select(null)}>
+        <button type="button" className="primary" aria-label="Новый чат" disabled={current === null} title={current === null ? "Вы уже в новом чате" : undefined} onClick={() => select(null)}>
           <Icon name="plus" size={16} strokeWidth={2.2} />
           <span className="hide-phone">Новый чат</span>
         </button>

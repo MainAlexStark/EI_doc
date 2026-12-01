@@ -177,13 +177,17 @@ export default function Journal({ isManager = false }: { isManager?: boolean }) 
           placeholder="Заводской номер, тип СИ, адрес, № протокола"
           className="grow"
         />
-        {phone && (
-          <button type="button" className={showFilters || filtered ? "tinted" : ""} onClick={() => setShowFilters((v) => !v)}>
-            Фильтры{filtered ? " · есть" : ""}
-          </button>
-        )}
-        {phone && <span className="flex-break" />}
-        {(!phone || showFilters) && <>
+        <button
+          type="button"
+          className={showFilters || filtered ? "tinted" : ""}
+          aria-expanded={showFilters}
+          onClick={() => setShowFilters((v) => !v)}
+        >
+          <Icon name="filter" size={16} />
+          Фильтры{filtered ? " · есть" : ""}
+        </button>
+        {(phone || showFilters) && <span className="flex-break" />}
+        {showFilters && <>
         <div className="field date">
           <label htmlFor="journal-from">Поверено с</label>
           <input id="journal-from" type="date" value={filters.date_from ?? ""} onChange={(event) => update({ date_from: event.target.value })} />

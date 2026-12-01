@@ -97,12 +97,17 @@ export default function ControlPanel({ onGo }: { onGo: Go }) {
           <button type="button" className="icon-btn" aria-label="Предыдущий день" onClick={() => setDate(addDays(date, -1))}>
             <Icon name="chevronLeft" size={18} />
           </button>
-          <button type="button" className={isToday ? "tinted" : ""} onClick={() => setDate(today)}>
+          <span className="date-nav-label">
             {isToday ? "Сегодня" : dayLabel(date, { weekday: "short", day: "numeric", month: "long" })}
-          </button>
+          </span>
           <button type="button" className="icon-btn" aria-label="Следующий день" onClick={() => setDate(addDays(date, 1))}>
             <Icon name="chevronRight" size={18} />
           </button>
+          {!isToday && (
+            <button type="button" className="tinted" onClick={() => setDate(today)}>
+              К сегодня
+            </button>
+          )}
         </div>
         <button type="button" className="icon-btn" aria-label="Обновить" onClick={reload}>
           <Icon name="refresh" size={17} />

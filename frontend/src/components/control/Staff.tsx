@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useModeAction } from "../../ui/modeActions";
 import {
   createStaff, fetchStaff, initials, resetStaffPassword, teamColors, updateStaff,
   type StaffList, type StaffPayload, type StaffRow,
@@ -128,6 +129,7 @@ export default function Staff({ meId }: { meId?: number | null }) {
   const [query, setQuery] = useState("");
   const [showFired, setShowFired] = useState(false);
   const [editing, setEditing] = useState<StaffRow | "new" | null>(null);
+  useModeAction("staff", { new: () => setEditing("new") });
   const [secret, setSecret] = useState<{ email: string; password: string } | null>(null);
 
   const reload = useCallback(() => {

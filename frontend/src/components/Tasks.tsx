@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useModeAction } from "../ui/modeActions";
 import {
   createTask,
   fetchEmployees,
@@ -64,6 +65,7 @@ export default function Tasks({ me }: { me: Me | null }) {
   const [view, setView] = usePersistent<View>("ei_doc_tasks_view", "list", ["list", "board", "calendar", "workload"]);
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [editor, setEditor] = useState<{ task?: Task; due?: string } | null>(null);
+  useModeAction("tasks", { new: () => setEditor({}) });
   const [version, setVersion] = useState(0);
 
   useEffect(() => {

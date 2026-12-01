@@ -152,7 +152,12 @@ export default function App() {
     const next: Partial<Record<SectionKey, number>> = {};
     const jobs: Promise<unknown>[] = [];
     if (isManagerRole(me.role)) {
-      jobs.push(fetchRequests({ status: "new" }).then((list) => (next.requests = list.length)).catch(() => undefined));
+      // «Новые» во входящих — это new + routed (исполнитель подобран, но не подтверждён), как в modes/requests/util.ts.
+      jobs.push(
+        Promise.all([fetchRequests({ status: "new" }), fetchRequests({ status: "routed" })])
+          .then(([fresh, routed]) => (next.requests = fresh.length + routed.length))
+          .catch(() => undefined),
+      );
     }
     if (["owner", "head", "manager"].includes(me.role)) {
       // Непрочитанные во «Входящих» почты фирмы (apps.mailbox); почта не подключена — счётчика нет.
@@ -365,8 +370,8 @@ export default function App() {
           <div className="brand">
             <div className="brand-mark" aria-hidden="true">ЕИ</div>
             <div className="brand-name">
-              Единица Измерения
-              <small>рабочий кабинет</small>
+              EI_doc
+              <small>Единица Измерения</small>
             </div>
             <button
               type="button"

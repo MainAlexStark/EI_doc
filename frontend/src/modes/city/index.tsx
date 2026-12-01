@@ -227,6 +227,10 @@ export default function CityMode({ me, isManager, isControl, go }: ModeProps) {
       mark(stop, "done");
       return;
     }
+    if (stop.work_order_id == null) {
+      toast.error("У адреса нет наряда", { description: "Обновите страницу; если не помогло — пересоздайте адрес." });
+      return;
+    }
     setOpenStop(null);
     setWorking(stop.id);
   };

@@ -213,3 +213,4 @@ td.row-actions button + button { margin-left: 4px; }
   .team-grid-table th.who { width: 120px; }
   .team-grid-table tbody th.who small, .team-grid-table tbody th.who .avatar { display: none; }
 }
+.date-nav-label { min-width: 92px; text-align: center; font-weight: 600; font-size: 14px; padding: 0 4px; }

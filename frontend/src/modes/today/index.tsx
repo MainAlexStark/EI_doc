@@ -85,7 +85,12 @@ export default function TodayMode({ me, isManager, isControl, isReviewer, go }: 
     ready ? () => fetchWorkOrders({ kind: "lab", trip: "none", ...(isManager || !employeeId ? {} : { assigned_employee: String(employeeId) }) }) : null,
     [ready, isManager, employeeId],
   );
-  const requests = useLoad<HubRequest[]>(ready && isManager ? () => fetchRequests({ status: "new" }) : null, [ready, isManager]);
+  const requests = useLoad<HubRequest[]>(
+    ready && isManager
+      ? () => Promise.all([fetchRequests({ status: "new" }), fetchRequests({ status: "routed" })]).then(([a, b]) => [...a, ...b])
+      : null,
+    [ready, isManager],
+  );
   const procurements = useLoad<ProcurementRow[]>(ready ? () => fetchProcurements({ state: "open" }) : null, [ready]);
   const review = useLoad<number>(ready && isReviewer ? () => fetchSiTypes({ needs_review: true }).then((list) => list.length) : null, [ready, isReviewer]);
   const overview = useLoad<Overview>(ready && isControl ? () => fetchOverview() : null, [ready, isControl]);
@@ -245,22 +250,31 @@ function FirmDay({ overview, go }: { overview: Loaded<Overview>; go: ModeProps["
         <>
           <div className="day-sub-title">Требует внимания</div>
           <ol className="day-stops">
-            {attention.map((item) => (
-              <li key={`${item.type}-${item.id}`}>
-                <span className="data when">{item.time ? hhmm(item.time) : item.date ? item.date.slice(8, 10) + "." + item.date.slice(5, 7) : "—"}</span>
-                <span className="where">
-                  <b>{item.title}</b>
-                  <span className="sub">{item.subtitle}</span>
-                </span>
-              </li>
-            ))}
+            {attention.map((item) => {
+              const open = () =>
+                item.type === "request" ? go("requests", { action: "open", payload: item.id })
+                  : item.type === "task" ? go("tasks")
+                    : go("control");
+              return (
+                <li key={`${item.type}-${item.id}`} className="is-link">
+                  <button type="button" className="day-link" onClick={open}>
+                    <span className="data when">{item.time ? hhmm(item.time) : item.date ? item.date.slice(8, 10) + "." + item.date.slice(5, 7) : ""}</span>
+                    <span className="where">
+                      <b>{item.title}</b>
+                      <span className="sub">{item.subtitle}</span>
+                    </span>
+                    <Icon name="chevronRight" size={16} className="muted" />
+                  </button>
+                </li>
+              );
+            })}
           </ol>
         </>
       )}
       {t && attention.length === 0 && <p className="day-note">Ничего не горит: заявки разобраны, задачи в сроке.</p>}
       <div className="day-actions">
         <button type="button" className="primary" onClick={() => go("control")}>
-          По сотрудникам <Icon name="arrowRight" size={16} />
+          Вся фирма <Icon name="arrowRight" size={16} />
         </button>
         <button type="button" className="ghost" onClick={() => go("city")}>Карта выездов</button>
       </div>

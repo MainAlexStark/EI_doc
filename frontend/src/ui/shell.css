@@ -359,7 +359,7 @@ button.primary .spinner { border-color: rgba(255, 255, 255, 0.35); border-top-co
    родственные экраны — вкладками в шапке.
    ===================================================================== */
 .app.v3 .sidebar { width: 236px; flex-basis: 236px; padding: 14px 12px; gap: 2px; }
-.app.v3 .brand-name { font-size: 13px; font-weight: 650; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.app.v3 .brand-name { font-size: 14px; font-weight: 650; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .app.v3 .brand-name small { font-weight: 450; }
 .app.v3 .side-search { min-height: 38px; margin-bottom: 14px; border-radius: 10px; }
 .app.v3 .side-search .kbd-hint { opacity: 0; transition: opacity var(--dur-1) ease; }
@@ -408,3 +408,5 @@ a.menu-item:hover { background: var(--accent); color: var(--on-accent); }
   .app.v3 .page-head .head-search { position: absolute; right: 12px; top: 12px; }
   .app.v3 .page-head { position: relative; }
 }
+/* открыта панель справа — тосты уходят влево, чтобы не закрывать её кнопки */
+@media (min-width: 761px) { body:has(.sheet-layer.right) .toaster { right: auto; left: 20px; align-items: flex-start; } }

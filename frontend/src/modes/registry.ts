@@ -105,6 +105,7 @@ export const SECTIONS: SectionDef[] = [
   {
     key: "tasks", title: "Задачи", short: "Задачи", icon: "tasks", group: "work",
     description: "Поручения и сроки", component: lazy(() => import("./work/tasks")), keywords: "задача поручение",
+    primary: { label: "Задача", icon: "plus", action: "new" },
   },
   {
     key: "assistant", title: "Ассистент", short: "Ассистент", icon: "sparkle", group: "work",
@@ -116,11 +117,13 @@ export const SECTIONS: SectionDef[] = [
   {
     key: "si-types", title: "Типы СИ", short: "Типы СИ", icon: "gauge", group: "reference",
     description: "Справочник средств измерений",
+    primary: { label: "Новый тип", icon: "plus", action: "new" },
     component: lazy(() => import("./work/si-types")), keywords: "тип си справочник реестр",
   },
   {
     key: "staff", title: "Сотрудники", short: "Люди", icon: "users", group: "reference",
     description: "Учётные записи, роли, аттестация", visible: control,
+    primary: { label: "Сотрудник", icon: "plus", action: "new" },
     component: lazy(() => import("./work/staff")), keywords: "сотрудник пользователь роль",
   },
 ];

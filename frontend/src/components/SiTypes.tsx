@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useModeAction } from "../ui/modeActions";
 import { confirmSiType, deleteSiType, fetchSiTypes, type Me, type SiType, type SiTypeSuggestion } from "../api";
 import { refreshSiTypeCache, rememberSiType, searchSiTypes } from "../offline/sync";
 import Icon from "../ui/Icon";
@@ -48,6 +49,7 @@ export default function SiTypes({ me, onChanged }: { me: Me | null; onChanged?: 
   const [pendingTotal, setPendingTotal] = useState(0);
   const [open, setOpen] = useState<SiType | null>(null);
   const [adding, setAdding] = useState(false);
+  useModeAction("si-types", { new: () => setAdding(true) });
   const [draft, setDraft] = useState<SiTypeDraft | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<number | null>(null);

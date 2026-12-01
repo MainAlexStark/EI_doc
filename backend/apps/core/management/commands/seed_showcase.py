@@ -21,7 +21,7 @@ from apps.tasks.models import Task
 from apps.verification.models import Client, Site, WorkOrder
 
 PEOPLE = [
-    ("owner@ei.test", "owner", "Стариков Сергей Владимирович", "Директор", "0001"),
+    ("owner@ei.test", "owner", "Сергеев Олег Петрович", "Директор", "0001"),
     ("manager@ei.test", "manager", "Петрова Анна Игоревна", "Менеджер", "0002"),
     ("verifier@ei.test", "verifier", "Иванов Пётр Сергеевич", "Поверитель", "0003"),
     ("verifier2@ei.test", "verifier", "Смирнов Алексей Николаевич", "Поверитель", "0004"),
@@ -222,6 +222,14 @@ class Command(BaseCommand):
                 defaults={"assignee": who, "created_by": staff["owner@ei.test"], "due_date": today + timedelta(days=offset),
                           "priority": priority, "status": status, "completed_at": now if status == "done" else None},
             )
+
+        # Как в logistics.service.add_stop: у каждого адреса — свой наряд, иначе «Поверять» некуда открыть.
+        for stop in TripStop.objects.filter(work_order__isnull=True).select_related("trip"):
+            stop.work_order = WorkOrder.objects.create(
+                client=stop.client, site=stop.site, assigned_employee=stop.trip.lead,
+                scheduled_date=stop.planned_date, note=f"Командировка: {stop.trip.title}",
+            )
+            stop.save(update_fields=["work_order"])
 
         self.stdout.write(self.style.SUCCESS(
             f"Готово: заявок {Request.objects.count()}, выездов {Trip.objects.count()}, "
