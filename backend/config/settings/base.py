@@ -151,6 +151,9 @@ REST_FRAMEWORK = {
         # Проверка ссылки и сам сброс — своя корзина: ошибка в новом пароле и
         # повтор не съедают лимит «Забыли пароль?».
         "password_reset": env("THROTTLE_PASSWORD_RESET", default="30/hour"),
+        # Ошибки из браузера (apps.core.client_errors) — на IP, чтобы зацикленная
+        # ошибка на одной вкладке не забила журнал и мониторинг.
+        "client_error": env("THROTTLE_CLIENT_ERROR", default="60/hour"),
     },
     # За Caddy REMOTE_ADDR — адрес прокси, и без этого все посетители сайта делили бы
     # один анонимный лимит на всех. 1 — один доверенный прокси перед gunicorn (prod).
@@ -423,3 +426,8 @@ LOGGING = {
     "handlers": {"console": {"class": "logging.StreamHandler", "formatter": "plain"}},
     "root": {"handlers": ["console"], "level": env("LOG_LEVEL", default="INFO")},
 }
+
+# Мониторинг ошибок (Sentry / GlitchTip). Пусто SENTRY_DSN — выключено, см. config/monitoring.py.
+from config.monitoring import init_sentry  # noqa: E402
+
+SENTRY_ENABLED = init_sentry(env)

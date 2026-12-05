@@ -1,6 +1,6 @@
 """Настройки для быстрого локального прогона тестов на SQLite.
 
-В CI и перед релизом тесты гоняются на postgres (config.settings.dev),
+В CI и перед релизом тесты гоняются на postgres (config.settings.test_pg),
 потому что select_for_update и JSONB-индексы SQLite не проверяет.
 """
 

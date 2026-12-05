@@ -22,6 +22,7 @@ import { PageActionsContext } from "./ui/controls";
 import { usePersistent } from "./ui/hooks";
 import { emitModeAction } from "./ui/modeActions";
 import { withViewTransition } from "./ui/transition";
+import { reportError } from "./errorReport";
 
 /* Оболочка v2 (docs/rebuild.md, 21.11.2026): навигация по РЕЖИМАМ работы.
  * Режимы, их права, иконки, клавиши и главные действия — в modes/registry.ts;
@@ -569,6 +570,9 @@ class ModeBoundary extends Component<{ children: ReactNode; onHome: () => void }
   state = { error: null as Error | null };
   static getDerivedStateFromError(error: Error) {
     return { error };
+  }
+  componentDidCatch(error: Error) {
+    reportError(error, "react");
   }
   render() {
     if (!this.state.error) return this.props.children;

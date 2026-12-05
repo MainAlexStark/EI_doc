@@ -15,6 +15,8 @@ openpyxl==3.1.5
 requests[socks]==2.32.3
 gunicorn==23.0.0
 whitenoise==6.8.2
+# Мониторинг ошибок, включается SENTRY_DSN (config/monitoring.py)
+sentry-sdk==2.77.0
 django-sendfile2==0.7.1
 Pillow==11.1.0
 croniter==5.0.1

@@ -300,7 +300,7 @@ def publish(workspace: TemplateWorkspace, user):
     if not can_create(user):
         raise PermissionDenied("Наблюдатель не публикует шаблоны")
     with transaction.atomic():
-        workspace = TemplateWorkspace.objects.select_for_update().select_related(
+        workspace = TemplateWorkspace.objects.select_for_update(of=("self",)).select_related(
             "si_type__family", "draft", "published").get(pk=workspace.pk)
         draft = workspace.draft
         if draft is None:

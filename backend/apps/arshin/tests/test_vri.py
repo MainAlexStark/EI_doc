@@ -128,7 +128,8 @@ class HistoryTests(Base, SimpleTestCase):
             history = VriClient().history(SERIAL, today=TODAY)
         assert history.partial and history.failed_years == [2024] and len(history.items) == 2
         asked = len(fake.calls)
-        VriClient().history(SERIAL, today=TODAY)
+        with mock.patch("apps.arshin.fif.requests.get", side_effect=__import__("requests").ConnectionError()):
+            VriClient().history(SERIAL, today=TODAY)
         assert len(fake.calls) > asked
 
     def test_dead_registry_fails_after_one_year(self):

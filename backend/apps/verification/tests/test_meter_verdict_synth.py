@@ -11,7 +11,6 @@ from rest_framework.test import APIClient
 
 from apps.catalog.models import SiType
 from apps.core.models import Role, User
-from apps.verification import measurements as service
 from apps.verification import synth_meter
 from apps.verification.calculators import water_meter as wm
 from apps.verification.models import VerificationStatus

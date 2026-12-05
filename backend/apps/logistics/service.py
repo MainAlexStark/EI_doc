@@ -267,7 +267,7 @@ def mark_picked_up(stop: TripStop, *, count: int | None = None, note: str = "") 
 
     Идемпотентно: повтор возвращает уже заведённую приёмку (второй элемент — заведена ли сейчас).
     """
-    stop = TripStop.objects.select_for_update().select_related("trip", "site", "client", "work_order").get(pk=stop.pk)
+    stop = TripStop.objects.select_for_update(of=("self",)).select_related("trip", "site", "client", "work_order").get(pk=stop.pk)
     if stop.purpose != StopPurpose.PICKUP:
         raise TripError("Это не забор приборов — отметьте адрес обычной отметкой")
     if stop.lab_order_id:
