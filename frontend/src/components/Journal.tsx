@@ -3,7 +3,9 @@ import Icon from "../ui/Icon";
 import { Alert, EmptyState, PageActions, SearchField, Spinner } from "../ui/controls";
 import { PHONE, useMediaQuery } from "../ui/hooks";
 import { useModeAction } from "../ui/modeActions";
+import { confirmDialog } from "../ui/Modal";
 import {
+  deleteVerification,
   downloadJournal,
   downloadVerificationProtocol,
   fetchJournal,
@@ -26,6 +28,10 @@ type Journals = "all" | number;
 
 const formatDate = (value: string | null) =>
   value ? new Date(value).toLocaleDateString("ru-RU") : "—";
+
+/** Подписанный, опубликованный или аннулированный протокол — номер занят, запись не удалить. */
+const SEALED = new Set(["signed", "published", "void"]);
+const canDelete = (row: JournalRow) => !SEALED.has(row.protocol_status);
 
 const isOverdue = (value: string | null) => Boolean(value && value < new Date().toISOString().slice(0, 10));
 
@@ -116,6 +122,46 @@ export default function Journal({ isManager = false }: { isManager?: boolean }) 
 
   const update = (patch: Partial<JournalFilters>) =>
     setFilters((current) => ({ ...current, ...patch, page: patch.page ?? 1 }));
+
+  const [deleting, setDeleting] = useState<number | null>(null);
+  const removeRow = async (row: JournalRow) => {
+    const ok = await confirmDialog({
+      title: "Удалить запись из журнала?",
+      text: [
+        `${row.si_name}, зав. № ${row.serial_number}.`,
+        row.protocol_number ? `Протокол ${row.protocol_number} удалится вместе с поверкой.` : "",
+        "Измерения и фото тоже удалятся. Отменить нельзя.",
+      ].filter(Boolean).join(" "),
+      ok: "Удалить",
+      danger: true,
+    });
+    if (!ok) return;
+    setDeleting(row.id);
+    try {
+      await deleteVerification(row.id);
+      // Удалили последнюю запись на странице — шагаем назад, иначе пустая страница.
+      if (rows.length === 1 && (filters.page ?? 1) > 1) update({ page: (filters.page ?? 1) - 1 });
+      else await load(filters);
+      fetchJournalVerifiers().then(setVerifiers).catch(() => undefined);
+    } catch (exc) {
+      setError(exc instanceof Error ? exc.message : "Не удалось удалить запись");
+    } finally {
+      setDeleting(null);
+    }
+  };
+  const deleteButton = (row: JournalRow) =>
+    canDelete(row) && (
+      <button
+        type="button"
+        className="icon-btn danger"
+        disabled={deleting === row.id}
+        aria-label="Удалить запись"
+        title="Удалить запись"
+        onClick={() => void removeRow(row)}
+      >
+        <Icon name="trash" size={15} />
+      </button>
+    );
 
   const page = filters.page ?? 1;
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
@@ -255,6 +301,7 @@ export default function Journal({ isManager = false }: { isManager?: boolean }) 
                         {fmt === "pdf" ? "PDF" : "DOCX"}
                       </button>
                     ))}
+                    {deleteButton(row)}
                   </div>
                 </div>
               </div>
@@ -325,6 +372,7 @@ export default function Journal({ isManager = false }: { isManager?: boolean }) 
                       </button>
                     ))}
                   </span>
+                  {deleteButton(row)}
                 </td>
               </tr>
             ))}
