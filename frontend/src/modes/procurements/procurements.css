@@ -4,20 +4,11 @@
 .pr-pad { padding: 16px 4px; }
 .pr-toolbar { flex-wrap: wrap; gap: 8px; }
 
-/* список */
-.pr-rows { display: flex; flex-direction: column; gap: 8px; }
-/* .pr-rows > .pr-row.tap — сильнее общего .card.tap (display: block), иначе сетка схлопывается в столбик */
-.pr-rows > .pr-row.tap {
-  display: grid; grid-template-columns: minmax(0, 1fr) auto 170px; align-items: center; gap: 16px;
-  text-align: left; width: 100%;
-}
-.pr-row.warn { box-shadow: inset 3px 0 0 var(--signal); }
-.pr-row.bad { box-shadow: inset 3px 0 0 var(--fail); }
-.pr-row-main { min-width: 0; }
-.pr-number { font-size: 19px; font-weight: 600; letter-spacing: 0.01em; color: var(--ink); }
-.pr-customer { font-weight: 600; margin-top: 2px; }
-.pr-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pr-row-meta { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; font-size: 13px; }
+/* список (таблица, ui/ListTable) */
+.pr-number-sm { font-size: 12.5px; color: var(--graphite); letter-spacing: 0.01em; }
+.pr-table-list .pr-plan { min-width: 120px; align-items: flex-end; }
+.pr-table-list .pr-plan .pr-bar { width: 100%; }
+.pr-table-list .pr-plan:not(:has(.pr-bar)) { justify-content: flex-end; }
 .pr-deadline { font-size: 13px; color: var(--graphite); }
 .pr-deadline.warn { color: var(--signal-ink); font-weight: 600; }
 .pr-deadline.bad { color: var(--fail-ink); font-weight: 600; }
@@ -29,10 +20,6 @@
 .pr-bar i { display: block; height: 100%; }
 .pr-bar i.done { background: var(--pass); }
 .pr-bar i.work { background: color-mix(in srgb, var(--ultramarine) 45%, transparent); }
-@media (max-width: 760px) {
-  .pr-rows > .pr-row.tap { grid-template-columns: 1fr; gap: 8px; }
-  .pr-row-meta { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 8px; }
-}
 
 /* карточка */
 .pr-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px 24px; margin: 4px 0 16px; }
@@ -107,9 +94,7 @@ button.pr-doc-name:not(:disabled):hover { color: var(--ultramarine-ink); text-de
 .pr-visits-head { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 12px; }
 .pr-visits-head .pr-plan { max-width: 360px; }
 .pr-visits-actions { display: flex; gap: 8px; flex-wrap: wrap; }
-.pr-trip-list { display: flex; flex-direction: column; gap: 8px; }
-.pr-trip { display: flex; align-items: center; gap: 12px; text-align: left; width: 100%; }
-.pr-trip-n { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--accent-soft); color: var(--ultramarine-ink); font-weight: 600; flex: none; }
+
 .pr-plan-preview { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
 .pr-plan-trip summary { cursor: pointer; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
 .pr-plan-day { display: grid; grid-template-columns: 110px 1fr; gap: 10px; padding: 6px 0; border-top: 0.5px solid var(--hair); margin-top: 6px; }
@@ -119,3 +104,8 @@ button.pr-doc-name:not(:disabled):hover { color: var(--ultramarine-ink); text-de
 /* ассистент */
 .pr-assistant-sheet .sheet-body { display: flex; flex-direction: column; padding: 0; }
 .pr-assistant-chat { flex: 1; min-height: 60vh; display: flex; flex-direction: column; }
+@media (max-width: 760px) {
+  .pr-table-list .pr-plan { min-width: 0; }
+  .pr-table-list .pr-plan:not(:has(.pr-bar)) small { display: none; }
+  .pr-table-list .pr-title { display: none; }
+}

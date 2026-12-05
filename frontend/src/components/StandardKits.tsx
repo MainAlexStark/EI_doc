@@ -9,6 +9,7 @@ import {
   type StandardKitsResponse,
 } from "../api";
 import Icon from "../ui/Icon";
+import { ListTable } from "../ui/ListTable";
 import { Modal, confirmDialog } from "../ui/Modal";
 import { Alert, EmptyState, SearchField, Spinner, Switch } from "../ui/controls";
 
@@ -127,64 +128,82 @@ export default function StandardKits() {
       {groups.map(([section, kits]) => (
         <div key={section} style={{ marginBottom: 18 }}>
           <div className="pick-head">{section}</div>
-          <div className="card-list">
-            {kits.map((kit) => (
-              <div className="card type-row" key={kit.id} style={kit.is_active ? undefined : { opacity: 0.55 }}>
-                <div className="grow">
-                  <b style={{ whiteSpace: "pre-wrap" }}>{firstLines(kit.scope, 3) || "—"}</b>
-                  {!kit.is_active && <span className="pill muted" style={{ marginLeft: 8 }}>выключена</span>}
-                  {kit.employee_name && <span className="pill" style={{ marginLeft: 8 }}>{kit.employee_name}</span>}
-                  <div className="meta" style={{ whiteSpace: "pre-wrap" }}>
-                    {kit.standards_text && <span>Эталоны: {firstLines(kit.standards_text, 3)}</span>}
-                    {kit.aux_text && <span>СИ: {kit.aux_text.split("\n").filter(Boolean).join("; ")}</span>}
-                  </div>
-                  <div className="meta">
+          <ListTable label={section} className="kits-table">
+            <thead>
+              <tr>
+                <th>Область</th>
+                <th className="hide-sm">Эталоны и СИ</th>
+                <th className="hide-sm hide-md">ФИФ · журнал</th>
+                {canEdit && <th aria-hidden="true" />}
+              </tr>
+            </thead>
+            <tbody>
+              {kits.map((kit) => (
+                <tr key={kit.id} className={kit.is_active ? "" : "is-off"}>
+                  <td className="lt-main">
+                    <b style={{ whiteSpace: "pre-wrap" }}>{firstLines(kit.scope, 3) || "—"}</b>
+                    <div className="lt-pills" style={{ marginTop: 4 }}>
+                      {!kit.is_active && <span className="pill muted">выключена</span>}
+                      {kit.employee_name && <span className="pill">{kit.employee_name}</span>}
+                      {kit.family_names.length > 0 && <span className="pill muted plain">{kit.family_names.join(", ")}</span>}
+                    </div>
+                    {kit.note && <div className="sub">{kit.note}</div>}
+                  </td>
+                  <td className="pre hide-sm">
+                    {kit.standards_text && <div>{firstLines(kit.standards_text, 3)}</div>}
+                    {kit.aux_text && <div className="sub">СИ: {kit.aux_text.split("\n").filter(Boolean).join("; ")}</div>}
+                  </td>
+                  <td className="hide-sm hide-md">
                     {kit.fif_numbers.length > 0 && (
-                      <span className="cell-mono">ФИФ: {kit.fif_numbers.slice(0, 4).join(" | ")}{kit.fif_numbers.length > 4 ? ` +${kit.fif_numbers.length - 4}` : ""}</span>
+                      <div className="cell-mono">{kit.fif_numbers.slice(0, 4).join(" | ")}{kit.fif_numbers.length > 4 ? ` +${kit.fif_numbers.length - 4}` : ""}</div>
                     )}
-                    {kit.journal_aux && <span className="cell-mono">U: {kit.journal_aux.split("\n")[0]}</span>}
-                    {kit.family_names.length > 0 && <span>вид СИ: {kit.family_names.join(", ")}</span>}
-                    {kit.note && <span>{kit.note}</span>}
-                  </div>
-                </div>
-                {canEdit && (
-                  <div className="row">
-                    <button type="button" className="sm" onClick={() => setEditKit(kit)}>
-                      <Icon name="pen" size={14} /> Править
-                    </button>
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
+                    {kit.journal_aux && <div className="cell-mono sub">U: {kit.journal_aux.split("\n")[0]}</div>}
+                  </td>
+                  {canEdit && (
+                    <td className="actions-cell">
+                      <button type="button" className="sm" onClick={() => setEditKit(kit)} title="Править">
+                        <Icon name="pen" size={14} /><span className="hide-sm"> Править</span>
+                      </button>
+                    </td>
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </ListTable>
         </div>
       ))}
 
       {data && data.aux.length > 0 && (
         <div style={{ marginTop: 24 }}>
           <div className="pick-head">Вспомогательные СИ — обозначение для журнала «номер в реестре^заводской^инвентарный»</div>
-          <div className="card-list">
-            {data.aux
-              .filter((a) => !query.trim() || `${a.name} ${a.designation}`.toLowerCase().includes(query.trim().toLowerCase()))
-              .map((aux) => (
-                <div className="card type-row" key={aux.id} style={aux.is_active ? undefined : { opacity: 0.55 }}>
-                  <div className="grow">
-                    <b style={{ whiteSpace: "pre-wrap" }}>{firstLines(aux.name, 2)}</b>
-                    <div className="meta">
-                      <span className="cell-mono">{aux.designation || "обозначения нет"}</span>
-                      {aux.note && <span>{aux.note}</span>}
-                    </div>
-                  </div>
-                  {canEdit && (
-                    <div className="row">
-                      <button type="button" className="sm" onClick={() => setEditAux(aux)}>
-                        <Icon name="pen" size={14} /> Править
-                      </button>
-                    </div>
-                  )}
-                </div>
-              ))}
-          </div>
+          <ListTable label="Вспомогательные СИ" className="aux-table">
+            <thead>
+              <tr>
+                <th>Наименование</th>
+                <th>Обозначение</th>
+                <th className="hide-sm">Примечание</th>
+                {canEdit && <th aria-hidden="true" />}
+              </tr>
+            </thead>
+            <tbody>
+              {data.aux
+                .filter((a) => !query.trim() || `${a.name} ${a.designation}`.toLowerCase().includes(query.trim().toLowerCase()))
+                .map((aux) => (
+                  <tr key={aux.id} className={aux.is_active ? "" : "is-off"}>
+                    <td className="lt-main"><b style={{ whiteSpace: "pre-wrap" }}>{firstLines(aux.name, 2)}</b></td>
+                    <td className="cell-mono">{aux.designation || <span className="muted">нет</span>}</td>
+                    <td className="hide-sm">{aux.note}</td>
+                    {canEdit && (
+                      <td className="actions-cell">
+                        <button type="button" className="sm" onClick={() => setEditAux(aux)} title="Править">
+                          <Icon name="pen" size={14} /><span className="hide-sm"> Править</span>
+                        </button>
+                      </td>
+                    )}
+                  </tr>
+                ))}
+            </tbody>
+          </ListTable>
           {canEdit && (
             <button type="button" className="link" onClick={() => setEditAux({ name: "", designation: "", is_active: true })}>
               + Вспомогательное СИ

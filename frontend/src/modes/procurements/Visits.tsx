@@ -5,6 +5,7 @@ import { fetchEmployees, type Employee, type Procurement } from "../../api";
 import { TRIP_TONE, dateRange, errorText, instruments, ruDate } from "../../components/tripUtil";
 import { EmptyState } from "../../ui/EmptyState";
 import Icon from "../../ui/Icon";
+import { ChevronCell, ListTable, rowLink } from "../../ui/ListTable";
 import { Sheet } from "../../ui/Sheet";
 import { SkeletonText } from "../../ui/Skeleton";
 import toast from "../../ui/Toast";
@@ -54,22 +55,41 @@ export default function VisitsTab({
           {canEdit ? "План разложит перечень СИ из выжимки по адресам и рабочим дням и заведёт командировки." : "Командировок по закупке, где вы участвуете, нет."}
         </EmptyState>
       ) : (
-        <div className="pr-trip-list">
-          {item.trips.map((trip, index) => (
-            <button type="button" key={trip.id} className="card tap pr-trip" onClick={() => go("trips", { action: "open-trip", payload: trip.id })}>
-              <div className="pr-trip-n data">{index + 1}</div>
-              <div className="grow">
-                <b>{trip.title || `Заход ${index + 1}`}</b>
-                <div className="sub">{[dateRange(trip.date_start, trip.date_end), trip.lead.full_name, ...trip.members.map((m) => m.full_name)].filter(Boolean).join(" · ")}</div>
-              </div>
-              <span className={`pill ${TRIP_TONE[trip.status]}`}>{trip.status_display}</span>
-              <div className="order-progress">
-                {trip.stops_total > 0 ? `${trip.stops_done} из ${trip.stops_total}` : "нет адресов"}
-                {trip.instruments_entered > 0 && <small>{instruments(trip.instruments_entered)}</small>}
-              </div>
-            </button>
-          ))}
-        </div>
+        <ListTable label="Заходы" className="pr-trip-table">
+          <thead>
+            <tr>
+              <th className="num">№</th>
+              <th>Заход</th>
+              <th className="hide-sm">Даты</th>
+              <th className="hide-sm">Кто</th>
+              <th className="hide-sm">Статус</th>
+              <th className="num">Адреса</th>
+              <th aria-hidden="true" />
+            </tr>
+          </thead>
+          <tbody>
+            {item.trips.map((trip, index) => {
+              const people = [trip.lead.full_name, ...trip.members.map((m) => m.full_name)].filter(Boolean).join(", ");
+              return (
+                <tr key={trip.id} {...rowLink(() => go("trips", { action: "open-trip", payload: trip.id }))}>
+                  <td className="num data">{index + 1}</td>
+                  <td className="lt-main">
+                    <b>{trip.title || `Заход ${index + 1}`}</b>
+                    <div className="sub only-sm">{[dateRange(trip.date_start, trip.date_end), trip.status_display].filter(Boolean).join(" · ")}</div>
+                  </td>
+                  <td className="nowrap hide-sm">{dateRange(trip.date_start, trip.date_end)}</td>
+                  <td className="hide-sm">{people}</td>
+                  <td className="hide-sm"><span className={`pill ${TRIP_TONE[trip.status]}`}>{trip.status_display}</span></td>
+                  <td className="num">
+                    {trip.stops_total > 0 ? `${trip.stops_done}/${trip.stops_total}` : "—"}
+                    {trip.instruments_entered > 0 && <div className="sub">{instruments(trip.instruments_entered)}</div>}
+                  </td>
+                  <ChevronCell />
+                </tr>
+              );
+            })}
+          </tbody>
+        </ListTable>
       )}
 
       {planning && (

@@ -27,6 +27,7 @@ import {
   type WorkOrder,
 } from "../api";
 import Icon from "../ui/Icon";
+import { ChevronCell, ListTable, rowLink } from "../ui/ListTable";
 import { confirmDialog } from "../ui/Modal";
 import { EmptyState, PageActions, Segmented, Spinner } from "../ui/controls";
 import { useModeAction } from "../ui/modeActions";
@@ -1793,19 +1794,28 @@ export default function FieldWork({
             : "Выезд закроется сам, когда все протоколы примут в журнале."}
         </p>
       )}
-      <div className="card-list">
-        {verifications.map((v) => (
-          <button type="button" className="card tap" key={v.client_id} onClick={() => setSelectedVerification(v.client_id)}>
-            <div className="card-head">
-              <div className="grow">
-                <b>{v.si_type_name || "Счётчик"}</b>
-                <div className="sub">№ {v.serial_number}</div>
-              </div>
-              <StatusBadge v={v} />
-            </div>
-          </button>
-        ))}
-      </div>
+      {verifications.length > 0 && (
+        <ListTable label="Приборы">
+          <thead>
+            <tr>
+              <th>Прибор</th>
+              <th className="nowrap">Зав. №</th>
+              <th>Статус</th>
+              <th aria-hidden="true" />
+            </tr>
+          </thead>
+          <tbody>
+            {verifications.map((v) => (
+              <tr key={v.client_id} {...rowLink(() => setSelectedVerification(v.client_id))}>
+                <td className="lt-main"><b>{v.si_type_name || "Счётчик"}</b></td>
+                <td className="cell-mono nowrap">{v.serial_number}</td>
+                <td><StatusBadge v={v} /></td>
+                <ChevronCell />
+              </tr>
+            ))}
+          </tbody>
+        </ListTable>
+      )}
 
       {adding ? (
         <AddInstrumentForm

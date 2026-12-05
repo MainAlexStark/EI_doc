@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useState } from "react";
 import {
   approveVerificationTemplate,
   deleteVerificationTemplate,
@@ -8,6 +8,7 @@ import {
   type VerificationTemplate,
 } from "../api";
 import Icon from "../ui/Icon";
+import { ListTable, rowLink } from "../ui/ListTable";
 import { confirmDialog } from "../ui/Modal";
 import toast from "../ui/Toast";
 import { Alert, EmptyState, Spinner } from "../ui/controls";
@@ -107,34 +108,51 @@ export default function VerificationTemplates({ canReview }: { canReview: boolea
           Попросите ассистента составить первый — например, для манометров или весов.
         </EmptyState>
       )}
-      <div className="card-list">
+      {items.length > 0 && (
+      <ListTable label="Шаблоны поверки" className="vt-table">
+        <thead>
+          <tr>
+            <th>Шаблон</th>
+            <th className="hide-sm">Тип СИ · методика</th>
+            <th className="hide-sm">Состояние</th>
+            <th aria-hidden="true" />
+          </tr>
+        </thead>
+        <tbody>
         {items.map((item) => (
-          <div className="card" key={item.id}>
-            <div className="card-head">
-              <div className="grow">
-                <b>{item.title}</b>
-                <div className="sub">
-                  {item.si_type_name || `все типы: ${item.family_name}`} · {item.plan.method}
-                </div>
-                <div className="pills" style={{ marginTop: 6 }}>
-                  {item.needs_review ? <span className="pill warn">ждёт проверки</span> : <span className="pill ok">проверен</span>}
-                  {!item.is_active && <span className="pill muted">выключен</span>}
-                  {item.created_via_assistant && <span className="tag info"><Icon name="sparkle" size={11} /> составил ассистент</span>}
-                </div>
+          <Fragment key={item.id}>
+          <tr {...rowLink(() => void toggle(item), item.is_active ? "" : "is-off")} aria-expanded={open?.id === item.id}>
+            <td className="lt-main">
+              <b>{item.title}</b>
+              <div className="sub only-sm">{item.si_type_name || `все типы: ${item.family_name}`} · {item.needs_review ? "ждёт проверки" : "проверен"}</div>
+            </td>
+            <td className="hide-sm">
+              {item.si_type_name || `все типы: ${item.family_name}`}
+              <div className="sub">{item.plan.method}</div>
+            </td>
+            <td className="hide-sm">
+              <div className="lt-pills">
+                {item.needs_review ? <span className="pill warn">ждёт проверки</span> : <span className="pill ok">проверен</span>}
+                {!item.is_active && <span className="pill muted">выключен</span>}
+                {item.created_via_assistant && <span className="tag info"><Icon name="sparkle" size={11} /> ассистент</span>}
               </div>
-              <div className="actions">
+            </td>
+            <td className="actions-cell" onClick={(e) => e.stopPropagation()}>
+              <div className="row-actions">
                 {canReview && item.needs_review && (
                   <button type="button" className="primary sm" disabled={busy} onClick={() => void approve(item)}>
-                    <Icon name="check" size={14} /> Всё верно
+                    <Icon name="check" size={14} /><span className="hide-sm"> Всё верно</span>
                   </button>
                 )}
                 <button type="button" className="sm" onClick={() => void toggle(item)}>
                   {open?.id === item.id ? "Свернуть" : "Открыть"}
                 </button>
               </div>
-            </div>
+            </td>
+          </tr>
             {open?.id === item.id && (
-              <div className="kv" style={{ marginTop: 14, marginBottom: 0, background: "var(--surface)" }}>
+              <tr className="lt-detail"><td colSpan={4}>
+              <div className="kv" style={{ margin: 0, background: "var(--surface)" }}>
                 <div>
                   <span className="k">Параметры прибора</span>
                   <span className="v">
@@ -189,10 +207,13 @@ export default function VerificationTemplates({ canReview }: { canReview: boolea
                   )}
                 </div>
               </div>
+              </td></tr>
             )}
-          </div>
+          </Fragment>
         ))}
-      </div>
+        </tbody>
+      </ListTable>
+      )}
     </>
   );
 }

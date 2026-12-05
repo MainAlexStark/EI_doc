@@ -1706,9 +1706,11 @@ button.chip.active, button.chip.active:hover:not(:disabled) { background: var(--
 .trip-people { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; min-width: 0; }
 .trip-note { margin: -6px 4px 16px; color: var(--ink-2); font-size: 14px; white-space: pre-wrap; }
 
-.trip-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 14px; }
-.trip-stat { background: var(--surface-2); border-radius: var(--radius-lg); padding: 12px 14px; min-width: 0; }
-.trip-stat b { display: block; font-size: 24px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+/* сводка — одной полосой с разделителями, а не четырьмя плашками */
+.trip-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; margin-bottom: 14px; background: var(--surface-2); border-radius: var(--radius-lg); overflow: hidden; }
+.trip-stat { padding: 10px 14px; min-width: 0; }
+.trip-stat + .trip-stat { box-shadow: inset 0.5px 0 0 var(--hair); }
+.trip-stat b { display: block; font-size: 20px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .trip-stat b small { font-size: 14px; font-weight: 500; color: var(--muted); letter-spacing: 0; }
 .trip-stat span { display: block; margin-top: 4px; font-size: 12px; color: var(--muted); line-height: 1.3; }
 
@@ -1791,7 +1793,7 @@ button.trip-mark.active.refused { background: var(--crit-soft); color: var(--cri
 }
 @media (max-width: 760px) {
   /* четыре счётчика в одну строку — раньше они занимали пол-экрана над адресами */
-  .trip-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  .trip-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .trip-stat { padding: 8px 8px 9px; }
   .trip-stat b { font-size: 19px; }
   .trip-stat b small { font-size: 12px; }
@@ -1855,3 +1857,57 @@ button.trip-mark.active.refused { background: var(--crit-soft); color: var(--cri
 .login .link-btn { background: none; border: 0; padding: 0; min-height: 0; color: var(--accent); font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
 .login .link-btn:hover { color: var(--accent-hover); }
 .login .login-back { align-self: flex-start; }
+
+/* =====================================================================
+   Списки-таблицы (ui/ListTable.tsx): вместо стопки карточек — строки с колонками.
+   На телефоне `.hide-sm` прячется, а `.only-sm` (подстрока в главной ячейке) показывается.
+   ===================================================================== */
+.list-table-wrap {
+  overflow-x: auto; margin-bottom: 16px; container-type: inline-size;
+  background: var(--surface-2); border-radius: var(--radius-lg);
+}
+table.list-table { width: 100%; }
+table.list-table th {
+  background: transparent; position: static; font-size: 11.5px; font-weight: 600; color: var(--muted);
+  padding: 8px 12px 6px; border-bottom: 0.5px solid var(--hair);
+}
+table.list-table td { padding: 8px 12px; font-size: 13px; color: var(--ink-2); border-bottom: 0.5px solid var(--hair); vertical-align: middle; }
+table.list-table tbody tr:last-child td { border-bottom: 0; }
+table.list-table tbody tr:hover { background: color-mix(in srgb, var(--ink) 3.5%, transparent); }
+table.list-table tr.clickable:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+table.list-table td.lt-main { color: var(--ink); min-width: 140px; }
+table.list-table td.lt-main b { font-weight: 600; font-size: 13.5px; }
+table.list-table td .sub { color: var(--muted); font-size: 12px; margin-top: 1px; }
+table.list-table td.nowrap { white-space: nowrap; }
+table.list-table td.num, table.list-table th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+table.list-table .pill { white-space: nowrap; }
+table.list-table .lt-pills { display: flex; flex-wrap: wrap; gap: 4px; }
+table.list-table .mini-bar { width: 56px; height: 4px; background: var(--fill); border-radius: 999px; margin: 4px 0 0 auto; overflow: hidden; }
+table.list-table .mini-bar i { display: block; height: 100%; background: var(--ok-dot); border-radius: 999px; }
+table.list-table td.lt-chev { width: 1%; padding: 0 12px 0 0; position: relative; min-width: 20px; }
+table.list-table td.lt-chev::after {
+  content: ""; position: absolute; right: 14px; top: 50%; width: 6px; height: 6px; margin-top: -3px;
+  border-right: 1.5px solid var(--faint); border-top: 1.5px solid var(--faint); transform: rotate(45deg);
+}
+table.list-table tr.is-off td { opacity: 0.55; }
+table.list-table tr.is-live td:first-child { box-shadow: inset 3px 0 0 var(--pass); }
+table.list-table tr.is-warn td:first-child { box-shadow: inset 3px 0 0 var(--signal); }
+table.list-table tr.group-row td {
+  background: var(--surface-2); font-size: 12px; font-weight: 600; color: var(--muted); padding: 10px 12px 4px;
+}
+.list-table .only-sm { display: none; }
+/* .hide-md — по ширине самой таблицы (боковая колонка, узкий экран), а не окна */
+@container (max-width: 760px) { .list-table .hide-md { display: none; } }
+@media (max-width: 760px) {
+  .list-table .hide-sm { display: none; }
+  .list-table .only-sm { display: block; }
+  table.list-table td, table.list-table th { padding-left: 10px; padding-right: 10px; }
+}
+table.list-table tr.is-bad td:first-child { box-shadow: inset 3px 0 0 var(--fail); }
+table.list-table .row-actions { display: inline-flex; gap: 6px; justify-content: flex-end; align-items: center; }
+table.list-table td.actions-cell { text-align: right; white-space: nowrap; width: 1%; }
+table.list-table td.pre { white-space: pre-wrap; }
+table.list-table tr.lt-detail:hover { background: transparent; }
+table.list-table tr.lt-detail > td { padding: 4px 12px 14px; }
+table.list-table tr.group-row:hover { background: transparent; }
+table.list-table tr.group-row td { background: color-mix(in srgb, var(--ink) 2.5%, var(--surface-2)); }
