@@ -39,6 +39,12 @@ export const SECTIONS: SectionDef[] = [
     keywords: "командировка поездка район село выезд",
   },
   {
+    key: "all-trips", title: "Все выезды", short: "Все выезды", icon: "history", group: "modes",
+    description: "Все выезды за всё время по датам: поиск и фильтры",
+    component: lazy(() => import("./all-trips")),
+    keywords: "все выезды список архив история командировки город закупки поиск",
+  },
+  {
     key: "procurements", title: "Закупки", short: "Закупки", icon: "contract", digit: 3, group: "modes",
     description: "Контракты 44/223-ФЗ: документы, требования, план-факт",
     component: lazy(() => import("./procurements")),
@@ -153,7 +159,7 @@ export type HubDef = {
 export const HUBS: HubDef[] = [
   { key: "home", title: "Главная", short: "Главная", icon: "home", group: "main", tabs: [["today", "Мой день"], ["control", "Вся фирма"]] },
   { key: "requests", title: "Заявки", short: "Заявки", icon: "inbox", group: "main", tabs: [["requests", "Заявки"]] },
-  { key: "field", title: "Выезды", short: "Выезды", icon: "route", group: "main", tabs: [["city", "По городу"], ["trips", "Командировки"], ["procurements", "Закупки"]] },
+  { key: "field", title: "Выезды", short: "Выезды", icon: "route", group: "main", tabs: [["city", "По городу"], ["trips", "Командировки"], ["procurements", "Закупки"], ["all-trips", "Все"]] },
   { key: "intake", title: "Приёмки", short: "Приёмки", icon: "box", group: "main", tabs: [["intake", "Приёмки"]] },
   { key: "journal", title: "Журнал", short: "Журнал", icon: "doc", group: "main", tabs: [["journal", "Протоколы"]] },
   { key: "team", title: "Команда", short: "Команда", icon: "users", group: "more", tabs: [["tasks", "Задачи"], ["availability", "График"], ["staff", "Сотрудники"]] },

@@ -1559,6 +1559,21 @@ const patch = (body: unknown): RequestInit => ({ method: "PATCH", body: JSON.str
 
 export const fetchTrips = (filters: { state?: "open" | "closed"; procurement?: number } = {}) =>
   json<TripBrief[]>(`/api/trips/?${queryString(filters)}`);
+/** Общий список выездов за всё время: поиск, фильтры, страницы (TripListView). */
+export type TripFilters = {
+  q?: string;
+  kind?: "" | TripBrief["kind"];
+  /** Состояния через запятую: «done,cancelled». */
+  status?: string;
+  employee?: number | "";
+  date_from?: string;
+  date_to?: string;
+  page?: number;
+  page_size?: number;
+};
+export type TripPage = { count: number; page: number; page_size: number; next_page: number | null; results: TripBrief[] };
+export const fetchTripsPage = (filters: TripFilters) =>
+  json<TripPage>(`/api/trips/?${queryString({ page: 1, ...filters })}`);
 export const fetchTrip = (id: number) => json<Trip>(`/api/trips/${id}/`);
 export const createTrip = (payload: TripPayload) => json<Trip>("/api/trips/", post(payload));
 export const updateTrip = (id: number, payload: TripPayload) => json<Trip>(`/api/trips/${id}/`, patch(payload));
