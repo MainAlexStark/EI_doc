@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import base64
 import datetime as dt
 import os
 from email.message import EmailMessage
@@ -17,7 +16,7 @@ from apps.core.models import Employee, Role, User
 from apps.mailbox import actions, conf, parse
 from apps.mailbox.imap import Client, parse_list_line, roles, utf7_decode, utf7_encode
 from apps.mailbox.models import Direction, Folder, FolderState, Message
-from apps.mailbox.send import compose, deliver_one, quote_text, send
+from apps.mailbox.send import quote_text, send
 from apps.mailbox.sync import sync_box
 from apps.mailbox.tests.fakeimap import FakeIMAP
 from apps.notify.models import NotifyEvent, OutboxMail, OutboxStatus

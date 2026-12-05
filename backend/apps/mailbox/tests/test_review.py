@@ -19,7 +19,7 @@ from apps.mailbox.lock import BoxLock
 from apps.mailbox.models import Folder, FolderState, Message
 from apps.mailbox.sync import sync_all
 from apps.mailbox.tests.fakeimap import FakeIMAP
-from apps.mailbox.tests.test_mailbox import ENV, SENT_UTF7, Base, mime
+from apps.mailbox.tests.test_mailbox import ENV, Base, mime
 from apps.notify.models import NotifyEvent, OutboxMail, OutboxStatus
 
 

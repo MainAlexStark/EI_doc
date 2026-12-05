@@ -1,6 +1,9 @@
 import { Component, StrictMode, Suspense, lazy, type ComponentType, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { FIRM, telHref } from "./landing/firm";
+import { installErrorReporting, reportError } from "./errorReport";
+
+installErrorReporting();
 
 // После выкатки старые куски бандла с сервера пропадают (в имени хэш), а
 // вкладка, открытая до выкатки, или index.html из кэша service worker'а
@@ -49,6 +52,9 @@ class LoadErrorBoundary extends Component<{ children: ReactNode }, { failed: boo
   state = { failed: false };
   static getDerivedStateFromError() {
     return { failed: true };
+  }
+  componentDidCatch(error: unknown) {
+    reportError(error, "react");
   }
   render() {
     if (!this.state.failed) return this.props.children;

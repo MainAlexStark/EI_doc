@@ -26,6 +26,7 @@ from apps.catalog.api_types import (
     SiTypeListCreateView,
     SiTypePresetsView,
 )
+from apps.core.client_errors import ClientErrorView
 from apps.core.api import EmployeeListView, MeView, TelegramLinkCodeView
 from apps.notify import api as notify_api
 from apps.core.today import TodayView
@@ -159,6 +160,7 @@ urlpatterns = [
     path("api/core/employees/", EmployeeListView.as_view(), name="employee_list"),
     path("api/core/employees/me/", MeView.as_view(), name="me"),
     path("api/core/today/", TodayView.as_view(), name="core_today"),
+    path("api/core/client-errors/", ClientErrorView.as_view(), name="client_errors"),
     # Сотрудники и учётные записи — без Django-админки (apps/core/staff.py)
     path("api/core/staff/", api_dispatch.StaffListView.as_view(), name="staff_list"),
     path("api/core/staff/<int:pk>/", api_dispatch.StaffDetailView.as_view(), name="staff_detail"),
