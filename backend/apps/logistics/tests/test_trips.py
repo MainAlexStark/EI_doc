@@ -199,6 +199,7 @@ class ClassicTripTests(Base):
         assert ids(status="done,cancelled") == [second["id"]]
         assert ids(status="planned", q="Котельнич") == []
         assert ids(date_from="2026-11-01") == [first["id"]]
+        assert ids(ordering="date") == [second["id"], first["id"]]
         page = self.api.get("/api/trips/", {"page_size": 1, "page": 1}).data
         assert (page["count"], page["next_page"], len(page["results"])) == (2, 2, 1)
 

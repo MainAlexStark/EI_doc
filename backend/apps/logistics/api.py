@@ -36,7 +36,7 @@ from decimal import Decimal
 
 from django.conf import settings
 from django.db import transaction
-from django.db.models import Count, Q
+from django.db.models import Count, F, Q
 from django.db.models.functions import Length
 from django.http import Http404
 from django.shortcuts import get_object_or_404
@@ -412,6 +412,9 @@ class TripListView(APIView):
                 | Q(stops__contact_name__icontains=q) | Q(stops__contact_phone__icontains=q)
             )
             qs = qs.filter(pk__in=match.values("pk"))
+        # Общий список выездов: «ordering=date» — от ранних к поздним (без даты — в конце).
+        if request.query_params.get("ordering") == "date":
+            qs = qs.order_by(F("date_start").asc(nulls_last=True), "created_at")
         # Окно дат: командировка попадает, если её даты пересекают [date_from; date_to].
         date_from, date_to = _date_param(request, "date_from"), _date_param(request, "date_to")
         if date_from:

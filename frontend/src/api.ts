@@ -1568,6 +1568,8 @@ export type TripFilters = {
   employee?: number | "";
   date_from?: string;
   date_to?: string;
+  /** «date» — от ранних к поздним; по умолчанию свежие сверху. */
+  ordering?: "" | "date";
   page?: number;
   page_size?: number;
 };

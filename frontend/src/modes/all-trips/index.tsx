@@ -1,14 +1,14 @@
 /** «Все выезды» — общий список выездов за всё время: город, командировки, заходы по закупкам.
  *
  *  Сгруппирован по дню выезда (свежие сверху), поиск и фильтры — как в журнале: строка
- *  поиска и свёрнутая панель «Фильтры» (вид, состояние, сотрудник, период). Страницы
+ *  поиска и свёрнутая панель «Фильтры» (вид, состояние, сотрудник, период). На компьютере —
+ *  таблица (одна строка — один выезд, клик по «Даты» меняет порядок), на телефоне — строки m-list. Страницы
  *  догружаются кнопкой «Показать ещё», чтобы группы по датам не рвались.
  *  Сервер: GET /api/trips/?q=&kind=&status=&employee=&date_from=&date_to=&page= (TripListView). */
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { fetchEmployees, fetchTripsPage, type Employee, type TripBrief, type TripFilters } from "../../api";
-import { TripCard } from "../../components/Trips";
-import { errorText, plural } from "../../components/tripUtil";
+import { dateRange, errorText, plural } from "../../components/tripUtil";
 import { EmptyState } from "../../ui/EmptyState";
 import Icon from "../../ui/Icon";
 import { Alert, SearchField } from "../../ui/controls";
@@ -16,6 +16,7 @@ import { PHONE, useMediaQuery } from "../../ui/hooks";
 import { useModeAction } from "../../ui/modeActions";
 import { SkeletonList } from "../../ui/Skeleton";
 import type { ModeProps } from "../types";
+import "./all-trips.css";
 
 const PAGE_SIZE = 100;
 const FILTERS_KEY = "ei_doc_all_trips_filters";
@@ -46,6 +47,14 @@ function dayTitle(iso: string): string {
   const sameYear = date.getFullYear() === new Date().getFullYear();
   return date.toLocaleDateString("ru-RU", { weekday: "long", day: "numeric", month: "long", ...(sameYear ? {} : { year: "numeric" }) });
 }
+
+const KIND: Record<TripBrief["kind"], string> = { city: "город", classic: "командировка", procurement: "по закупке" };
+
+/** «Иванов П. С. +2» — старший и сколько с ним. */
+const people = (trip: TripBrief) =>
+  trip.members.length ? `${trip.lead.full_name} +${trip.members.length}` : trip.lead.full_name;
+
+const progress = (trip: TripBrief) => (trip.stops_total > 0 ? `${trip.stops_done}/${trip.stops_total}` : "");
 
 const tripsWord = (n: number) => `${n} ${plural(n, "выезд", "выезда", "выездов")}`;
 
@@ -120,7 +129,7 @@ export default function AllTripsMode({ isManager, go }: ModeProps) {
     go(trip.kind === "city" ? "city" : "trips", { action: "open-trip", payload: trip.id });
 
   return (
-    <div className="narrow">
+    <div className="all-trips">
       <div className="filters">
         <SearchField
           value={filters.q ?? ""}
@@ -197,20 +206,78 @@ export default function AllTripsMode({ isManager, go }: ModeProps) {
 
       {rows != null && rows.length > 0 && (
         <>
-          <p className="sub" style={{ margin: "0 4px 4px" }}>
+          <p className="sub all-trips-total">
             {searching ? "Найдено" : "Всего"}: {tripsWord(total)}
             {loading && <span className="spinner sm" style={{ marginLeft: 8, verticalAlign: -2 }} />}
           </p>
-          {groups.map(([day, trips]) => (
-            <section key={day}>
-              <div className="list-section">
-                {day === NO_DATE ? "Без даты" : dayTitle(day)} <span className="count">{trips.length}</span>
-              </div>
-              <div className="card-list">
-                {trips.map((trip) => <TripCard key={trip.id} trip={trip} showLead onOpen={() => open(trip)} />)}
-              </div>
-            </section>
-          ))}
+
+          {phone ? (
+            <div className="m-list">
+              {groups.map(([day, trips]) => (
+                <Fragment key={day}>
+                  <div className="all-trips-day">{day === NO_DATE ? "Без даты" : dayTitle(day)} <span className="count">{trips.length}</span></div>
+                  {trips.map((trip) => (
+                    <button type="button" className="m-row" key={trip.id} onClick={() => open(trip)}>
+                      <div className="grow">
+                        <div className="row" style={{ justifyContent: "space-between" }}>
+                          <span className="m-title">{trip.title}</span>
+                          <span className="sub num">{progress(trip)}</span>
+                        </div>
+                        <div className="m-meta">{[KIND[trip.kind], trip.status_display, people(trip)].filter(Boolean).join(" · ")}</div>
+                      </div>
+                    </button>
+                  ))}
+                </Fragment>
+              ))}
+            </div>
+          ) : (
+            <div className="table-wrap">
+              <table className="data-table all-trips-table">
+                <thead>
+                  <tr>
+                    <th>
+                      <button type="button" className="th-sort" onClick={() => update({ ordering: filters.ordering === "date" ? "" : "date" })}
+                        title={filters.ordering === "date" ? "Сначала свежие" : "Сначала давние"}>
+                        Даты <span className={filters.ordering === "date" ? "flip" : ""}><Icon name="chevronDown" size={12} /></span>
+                      </button>
+                    </th>
+                    <th>Выезд</th>
+                    <th>Вид</th>
+                    <th>Состояние</th>
+                    <th>Кто едет</th>
+                    <th>Закупка</th>
+                    <th className="right">Адреса</th>
+                    <th className="right">Приборы</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {groups.map(([day, trips]) => (
+                    <Fragment key={day}>
+                      <tr className="group-row">
+                        <td colSpan={8}>{day === NO_DATE ? "Без даты" : dayTitle(day)} <span className="count">{trips.length}</span></td>
+                      </tr>
+                      {trips.map((trip) => (
+                        <tr key={trip.id} className={`clickable ${trip.status === "cancelled" ? "cancelled" : ""}`} onClick={() => open(trip)}>
+                          <td className="num">{dateRange(trip.date_start, trip.date_end)}</td>
+                          <td>
+                            <div className="cell-main">{trip.title}</div>
+                            {trip.destination && trip.destination !== trip.title && <div className="sub">{trip.destination}</div>}
+                          </td>
+                          <td className="nowrap">{KIND[trip.kind]}</td>
+                          <td className="nowrap"><span className={`st ${trip.status}`}>{trip.status_display}</span></td>
+                          <td>{people(trip)}</td>
+                          <td className="nowrap">{trip.procurement ? trip.procurement.label : <span className="muted">—</span>}</td>
+                          <td className="num right">{trip.stops_total > 0 ? `${trip.stops_done} из ${trip.stops_total}` : <span className="muted">—</span>}</td>
+                          <td className="num right">{trip.instruments_entered || <span className="muted">—</span>}</td>
+                        </tr>
+                      ))}
+                    </Fragment>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+
           {nextPage != null && (
             <div className="row" style={{ justifyContent: "center", margin: "16px 0" }}>
               <button type="button" disabled={loading} onClick={() => void load(filters, nextPage)}>
