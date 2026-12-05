@@ -7,19 +7,21 @@
 .date-nav > button:not(.icon-btn) { min-width: 108px; }
 
 /* --- Панель ------------------------------------------------------------ */
-.kpi-row { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; margin: 4px 0 22px; }
+/* Сводка — одной полосой с разделителями, а не шестью отдельными плашками; тон — цветом числа */
+.kpi-row { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0; margin: 4px 0 22px; background: var(--surface-2); border-radius: var(--radius-lg); overflow: hidden; }
 button.kpi {
   display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; align-items: center; gap: 2px 10px;
-  justify-content: stretch; text-align: left; padding: 12px 14px; min-height: 76px; border-radius: var(--radius-lg);
-  background: var(--surface-2); color: var(--ink); white-space: normal;
+  justify-content: stretch; text-align: left; padding: 10px 14px; min-height: 64px; border-radius: 0;
+  background: transparent; color: var(--ink); white-space: normal; box-shadow: inset 0.5px 0 0 var(--hair), inset 0 -0.5px 0 var(--hair);
 }
+button.kpi:hover:not(:disabled) { background: color-mix(in srgb, var(--ink) 3.5%, transparent); }
 button.kpi > svg { grid-row: 1 / 3; color: var(--muted); }
 button.kpi b { font-size: 24px; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; line-height: 1.1; }
 button.kpi span { font-size: 12px; color: var(--muted); line-height: 1.25; }
-button.kpi.warn { background: var(--warn-soft); } button.kpi.warn b, button.kpi.warn > svg { color: var(--warn); }
-button.kpi.bad { background: var(--crit-soft); } button.kpi.bad b, button.kpi.bad > svg { color: var(--crit); }
-button.kpi.ok { background: var(--ok-soft); } button.kpi.ok b, button.kpi.ok > svg { color: var(--ok); }
-button.kpi.info { background: var(--accent-soft); } button.kpi.info b, button.kpi.info > svg { color: var(--accent-ink); }
+button.kpi.warn b, button.kpi.warn > svg { color: var(--warn); }
+button.kpi.bad b, button.kpi.bad > svg { color: var(--crit); }
+button.kpi.ok b, button.kpi.ok > svg { color: var(--ok); }
+button.kpi.info b, button.kpi.info > svg { color: var(--accent-ink); }
 button.kpi:disabled { opacity: 1; }
 
 .control-split { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 28px; align-items: start; }
@@ -29,26 +31,18 @@ button.kpi:disabled { opacity: 1; }
 .control-head h2 .count { color: var(--faint); font-weight: 500; }
 .control-head .chip-row { margin: 0; }
 
-.team-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 12px; }
-.team-card {
-  background: var(--surface); border-radius: var(--radius-lg); padding: 14px 14px 12px; display: flex; flex-direction: column; gap: 8px;
-  border: 0.5px solid var(--hair); box-shadow: inset 3px 0 0 var(--vc, transparent), 0 1px 2px rgba(0, 0, 0, 0.03);
-}
-.team-card-head { display: flex; gap: 10px; align-items: center; }
-.team-card-head .grow { min-width: 0; }
-.team-card-head b { display: block; font-size: 14.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.team-card-head .avatar { width: 34px; height: 34px; color: #fff; font-size: 12px; }
-.team-line { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-2); min-height: 26px; }
-button.team-line { justify-content: flex-start; padding: 4px 8px; margin: 0 -8px; background: transparent; border-radius: var(--radius); font-weight: 400; text-align: left; white-space: normal; }
-button.team-line:hover:not(:disabled) { background: var(--hover); }
-.team-line > svg { color: var(--muted); flex: 0 0 auto; }
-.team-line .grow { min-width: 0; }
-.team-card .mini-bar { height: 4px; border-radius: 999px; background: var(--fill); overflow: hidden; }
-.team-card .mini-bar i { display: block; height: 100%; border-radius: 999px; }
-.team-metrics { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--muted); padding-top: 6px; box-shadow: inset 0 0.5px 0 var(--hair); }
-.team-metrics span { display: inline-flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; }
-.team-metrics .bad { color: var(--crit); }
-.team-metrics .info { color: var(--accent-ink); }
+/* Сотрудники — таблицей (ui/ListTable): цветная полоска сотрудника слева, числа колонками */
+.team-table td:first-child { box-shadow: inset 3px 0 0 var(--vc, transparent); }
+.team-who { display: flex; gap: 10px; align-items: center; }
+.team-who .grow { min-width: 0; }
+.team-who b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 220px; }
+.team-who .avatar { width: 28px; height: 28px; color: #fff; font-size: 11px; flex: 0 0 auto; }
+.team-table .team-trip { display: block; text-align: left; font-size: 12.5px; margin-top: 3px; padding: 0; white-space: normal; font-weight: 400; }
+.team-table .mini-bar { height: 4px; border-radius: 999px; background: var(--fill); overflow: hidden; }
+.team-table .mini-bar i { display: block; height: 100%; border-radius: 999px; }
+.team-table .faint { color: var(--faint); }
+.team-table .bad-text { color: var(--crit); }
+.team-table .info-text { color: var(--accent-ink); font-weight: 600; }
 
 .card-list.attention .card { padding: 12px 14px; }
 .attention-item .card-head > svg { color: var(--muted); margin-top: 2px; flex: 0 0 auto; }
@@ -204,13 +198,16 @@ td.row-actions button + button { margin-left: 4px; }
   .disp-map { height: 58vh; min-height: 340px; }
 }
 @media (max-width: 760px) {
-  .kpi-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-  button.kpi { min-height: 64px; padding: 10px 12px; }
+  .kpi-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  button.kpi { min-height: 56px; padding: 8px 12px; }
   button.kpi b { font-size: 20px; }
-  .team-grid { grid-template-columns: minmax(0, 1fr); }
   .disp-legend { left: 10px; top: auto; bottom: 10px; }
   .dispatch .toolbar-note { display: none; }
   .team-grid-table th.who { width: 120px; }
   .team-grid-table tbody th.who small, .team-grid-table tbody th.who .avatar { display: none; }
 }
 .date-nav-label { min-width: 92px; text-align: center; font-weight: 600; font-size: 14px; padding: 0 4px; }
+.team-table .team-sm { margin-top: 6px; }
+@media (max-width: 760px) {
+  .team-who b { white-space: normal; max-width: none; }
+}

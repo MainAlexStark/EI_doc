@@ -5,10 +5,8 @@
 .att-page { display: flex; flex-direction: column; gap: 14px; max-width: 1120px; width: 100%; }
 .att-back { display: inline-flex; gap: 4px; align-items: center; font-size: 13px; align-self: flex-start; }
 .att-off { display: inline-flex; gap: 6px; align-items: center; }
-.att-kinds { display: flex; flex-direction: column; gap: 12px; }
-.att-kind { padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
-.att-kind-head { display: flex; align-items: center; gap: 10px; }
-.att-kind .si-rows { border-radius: 10px; }
+.att-table .att-kind-head { display: flex; align-items: center; gap: 8px; color: var(--ink); font-size: 13px; }
+.att-table .att-kind-head .sm { min-height: 26px; padding: 2px 8px; font-size: 12px; }
 .att-missing-kinds, .att-kind-chips { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 
 /* --- новый шаблон ---------------------------------------------------- */

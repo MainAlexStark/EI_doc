@@ -1,7 +1,7 @@
 /* Режим «Командировки». Общие куски — city.css (offline-strip, «следующий заход»). */
 @import "../city/city.css";
 
-.trips-list .trips-card.is-live { border-color: color-mix(in srgb, var(--pass) 40%, var(--rule)); }
+.trips-list.narrow { max-width: 1040px; }
 .trips-closed-toggle { margin: 18px 4px 6px; display: inline-flex; gap: 6px; align-items: center; }
 
 .trips-view { display: flex; flex-direction: column; gap: 12px; }

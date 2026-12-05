@@ -1,10 +1,11 @@
-/** Список контрактов: номер ЕИС крупно, заказчик, закон, срок, план/факт полосой, заходы. */
+/** Список контрактов таблицей: номер ЕИС, заказчик, закон, срок, заходы, план/факт полосой. */
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { fetchProcurements, type ProcurementRow } from "../../api";
 import { daysUntil, errorText, ruShort } from "../../components/tripUtil";
 import { EmptyState } from "../../ui/EmptyState";
 import Icon from "../../ui/Icon";
+import { ChevronCell, ListTable, rowLink } from "../../ui/ListTable";
 import { SkeletonList } from "../../ui/Skeleton";
 import { PageActions, SearchField, Segmented } from "../../ui/controls";
 import { normalize } from "../../ui/CommandPalette";
@@ -83,8 +84,8 @@ export default function ProcurementList({
 
   const onListKey = (event: React.KeyboardEvent) => {
     if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
-    const items = Array.from(listRef.current?.querySelectorAll<HTMLButtonElement>(".pr-row") ?? []);
-    const index = items.indexOf(document.activeElement as HTMLButtonElement);
+    const items = Array.from(listRef.current?.querySelectorAll<HTMLElement>("tr.clickable") ?? []);
+    const index = items.indexOf(document.activeElement as HTMLElement);
     const next = items[Math.max(0, Math.min(items.length - 1, index + (event.key === "ArrowDown" ? 1 : -1)))];
     if (next) {
       event.preventDefault();
@@ -140,26 +141,42 @@ export default function ProcurementList({
       )}
 
       {shown.length > 0 && (
-        <div className="pr-rows" ref={listRef} onKeyDown={onListKey}>
-          {shown.map((row) => {
-            const closed = row.status === "done" || row.status === "cancelled";
-            return (
-              <button type="button" key={row.id} className={`pr-row card tap ${deadlineTone(row.deadline, closed)}`} onClick={() => onOpen(row.id)}>
-                <div className="pr-row-main">
-                  <div className="pr-number data">{row.number || row.contract_number || row.label}</div>
-                  <div className="pr-customer">{row.customer}</div>
-                  <div className="sub pr-title">{row.title}</div>
-                </div>
-                <div className="pr-row-meta">
-                  <span className="pill muted plain">{LAW_LABEL[row.law] ?? row.law_display}</span>
-                  {row.status !== "active" && <span className={`pill ${row.status === "cancelled" ? "bad" : "muted"}`}>{row.status_display}</span>}
-                  <DeadlineText deadline={row.deadline} closed={closed} />
-                  <span className="sub">{row.trips_total ? `заходов: ${row.trips_total}` : "заходов нет"}</span>
-                </div>
-                <PlanBar planned={row.progress.planned} ready={row.progress.ready} entered={row.progress.entered} />
-              </button>
-            );
-          })}
+        <div ref={listRef} onKeyDown={onListKey}>
+          <ListTable label="Закупки" className="pr-table-list">
+            <thead>
+              <tr>
+                <th>Номер · заказчик</th>
+                <th className="hide-sm">Закон</th>
+                <th className="hide-sm">Срок</th>
+                <th className="hide-sm num">Заходы</th>
+                <th className="num">Поверено</th>
+                <th aria-hidden="true" />
+              </tr>
+            </thead>
+            <tbody>
+              {shown.map((row) => {
+                const closed = row.status === "done" || row.status === "cancelled";
+                const tone = deadlineTone(row.deadline, closed);
+                const law = LAW_LABEL[row.law] ?? row.law_display;
+                return (
+                  <tr key={row.id} {...rowLink(() => onOpen(row.id), tone ? `is-${tone}` : "")}>
+                    <td className="lt-main">
+                      <div className="pr-number-sm data">{row.number || row.contract_number || row.label}</div>
+                      <b>{row.customer}</b>
+                      {row.status !== "active" && <> <span className={`pill ${row.status === "cancelled" ? "bad" : "muted"}`}>{row.status_display}</span></>}
+                      <div className="sub pr-title">{row.title}</div>
+                      <div className="sub only-sm">{law} · <DeadlineText deadline={row.deadline} closed={closed} /></div>
+                    </td>
+                    <td className="nowrap hide-sm">{law}</td>
+                    <td className="nowrap hide-sm"><DeadlineText deadline={row.deadline} closed={closed} /></td>
+                    <td className="num hide-sm">{row.trips_total || "—"}</td>
+                    <td className="num"><PlanBar planned={row.progress.planned} ready={row.progress.ready} entered={row.progress.entered} /></td>
+                    <ChevronCell />
+                  </tr>
+                );
+              })}
+            </tbody>
+          </ListTable>
         </div>
       )}
     </div>

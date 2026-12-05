@@ -23,6 +23,7 @@ import Icon from "../../ui/Icon";
 import { Alert, Segmented } from "../../ui/controls";
 import { confirmDialog } from "../../ui/Modal";
 import { usePersistent } from "../../ui/hooks";
+import { ChevronCell, ListTable, rowLink } from "../../ui/ListTable";
 import { useModeAction } from "../../ui/modeActions";
 import { SkeletonList } from "../../ui/Skeleton";
 import { toast } from "../../ui/Toast";
@@ -148,13 +149,13 @@ function TripList({ isManager, onOpen, onCreate }: { isManager: boolean; onOpen:
       {groups.running.length > 0 && (
         <>
           <div className="list-section">Идут сейчас <span className="count">{groups.running.length}</span></div>
-          <div className="card-list">{groups.running.map((t) => <TripCard key={t.id} trip={t} showLead={isManager} onOpen={() => onOpen(t.id)} live />)}</div>
+          <TripTable trips={groups.running} showLead={isManager} onOpen={onOpen} live />
         </>
       )}
       {groups.upcoming.length > 0 && (
         <>
           <div className="list-section">Предстоящие <span className="count">{groups.upcoming.length}</span></div>
-          <div className="card-list">{groups.upcoming.map((t) => <TripCard key={t.id} trip={t} showLead={isManager} onOpen={() => onOpen(t.id)} />)}</div>
+          <TripTable trips={groups.upcoming} showLead={isManager} onOpen={onOpen} />
         </>
       )}
       <button type="button" className="link trips-closed-toggle" onClick={() => setShowClosed(showClosed === "yes" ? "no" : "yes")}>
@@ -164,7 +165,7 @@ function TripList({ isManager, onOpen, onCreate }: { isManager: boolean; onOpen:
         closed == null ? <SkeletonList rows={2} /> : closed.length === 0 ? <p className="hint">Завершённых пока нет.</p> : (
           <>
             <div className="list-section">Завершённые <span className="count">{closed.length}</span></div>
-            <div className="card-list">{closed.map((t) => <TripCard key={t.id} trip={t} showLead={isManager} onOpen={() => onOpen(t.id)} />)}</div>
+            <TripTable trips={closed} showLead={isManager} onOpen={onOpen} />
           </>
         )
       )}
@@ -172,31 +173,52 @@ function TripList({ isManager, onOpen, onCreate }: { isManager: boolean; onOpen:
   );
 }
 
-function TripCard({ trip, showLead, onOpen, live }: { trip: TripBrief; showLead: boolean; onOpen: () => void; live?: boolean }) {
-  const people = [trip.lead.full_name, ...trip.members.map((m) => m.full_name)];
-  const pct = trip.stops_total ? Math.round((trip.stops_done / trip.stops_total) * 100) : 0;
+function TripTable({ trips, showLead, onOpen, live }: { trips: TripBrief[]; showLead: boolean; onOpen: (id: number) => void; live?: boolean }) {
   return (
-    <button type="button" className={`card tap trips-card ${live ? "is-live" : ""}`} onClick={onOpen}>
-      <div className="order-row">
-        <div className="grow">
-          <b>{trip.title}</b>
-          <div className="sub">
-            {[dateRange(trip.date_start, trip.date_end), trip.destination && trip.destination !== trip.title ? trip.destination : "",
-              showLead ? (people.length > 1 ? `${people[0]} +${people.length - 1}` : people[0]) : ""].filter(Boolean).join(" · ")}
-          </div>
-          <div className="trip-tags">
-            <span className={`pill ${TRIP_TONE[trip.status]}`}>{trip.status_display}</span>
-            {trip.procurement && <span className="pill purple plain">Закупка {trip.procurement.label}</span>}
-            {trip.procurement && <DeadlinePill deadline={trip.procurement.deadline} closed={trip.status === "done"} />}
-          </div>
-        </div>
-        <div className="order-progress">
-          <span className="data">{trip.stops_total > 0 ? `${trip.stops_done}/${trip.stops_total}` : "—"}</span>
-          {trip.stops_total > 0 && <div className="mini-bar"><i style={{ width: `${pct}%` }} /></div>}
-          {trip.instruments_entered > 0 && <small>{instruments(trip.instruments_entered)}</small>}
-        </div>
-      </div>
-    </button>
+    <ListTable label="Командировки">
+      <thead>
+        <tr>
+          <th>Командировка</th>
+          <th className="hide-sm">Даты</th>
+          {showLead && <th className="hide-sm">Кто едет</th>}
+          <th className="hide-sm">Статус</th>
+          <th className="num">Адреса</th>
+          <th aria-hidden="true" />
+        </tr>
+      </thead>
+      <tbody>
+        {trips.map((trip) => {
+          const people = [trip.lead.full_name, ...trip.members.map((m) => m.full_name)];
+          const who = people.length > 1 ? `${people[0]} +${people.length - 1}` : people[0];
+          const where = trip.destination && trip.destination !== trip.title ? trip.destination : "";
+          const pct = trip.stops_total ? Math.round((trip.stops_done / trip.stops_total) * 100) : 0;
+          return (
+            <tr key={trip.id} {...rowLink(() => onOpen(trip.id), live ? "is-live" : "")}>
+              <td className="lt-main">
+                <b>{trip.title}</b>
+                {where && <div className="sub hide-sm">{where}</div>}
+                <div className="sub only-sm">{[dateRange(trip.date_start, trip.date_end), where, showLead ? who : "", trip.status_display].filter(Boolean).join(" · ")}</div>
+              </td>
+              <td className="nowrap hide-sm">{dateRange(trip.date_start, trip.date_end)}</td>
+              {showLead && <td className="nowrap hide-sm">{who}</td>}
+              <td className="hide-sm">
+                <div className="lt-pills">
+                  <span className={`pill ${TRIP_TONE[trip.status]}`}>{trip.status_display}</span>
+                  {trip.procurement && <span className="pill purple plain">Закупка {trip.procurement.label}</span>}
+                  {trip.procurement && <DeadlinePill deadline={trip.procurement.deadline} closed={trip.status === "done"} />}
+                </div>
+              </td>
+              <td className="num">
+                <span className="data">{trip.stops_total > 0 ? `${trip.stops_done}/${trip.stops_total}` : "—"}</span>
+                {trip.stops_total > 0 && <div className="mini-bar"><i style={{ width: `${pct}%` }} /></div>}
+                {trip.instruments_entered > 0 && <div className="sub">{instruments(trip.instruments_entered)}</div>}
+              </td>
+              <ChevronCell />
+            </tr>
+          );
+        })}
+      </tbody>
+    </ListTable>
   );
 }
 

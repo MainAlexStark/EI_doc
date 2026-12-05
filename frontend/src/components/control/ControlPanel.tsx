@@ -5,6 +5,7 @@ import {
 } from "../../dispatchApi";
 import Icon, { type IconName } from "../../ui/Icon";
 import { Alert, EmptyState, PageActions, Spinner } from "../../ui/controls";
+import { ListTable } from "../../ui/ListTable";
 import AssignPicker from "./AssignPicker";
 
 /** «Панель» — пульт старшего метролога, менеджера и директора.
@@ -145,63 +146,85 @@ export default function ControlPanel({ onGo }: { onGo: Go }) {
             </div>
           </div>
           {shown.length === 0 && <EmptyState icon="users" title="Никого">Под этот фильтр сотрудников нет.</EmptyState>}
-          <div className="team-grid">
-            {shown.map((e) => {
-              const color = colors.get(e.id);
-              const pct = e.stops.total ? Math.round((e.stops.done / e.stops.total) * 100) : 0;
-              return (
-                <div className="team-card" key={e.id} style={{ "--vc": color } as CSSProperties}>
-                  <div className="team-card-head">
-                    <span className="avatar" style={{ background: color }}>{initials(e.full_name)}</span>
-                    <div className="grow">
-                      <b>{e.full_name}</b>
-                      <div className="sub">{e.position || "—"}</div>
-                    </div>
-                    <span className={`pill ${STATE[e.state].tone}`}>{STATE[e.state].label}</span>
-                  </div>
-
-                  {e.trips.map((trip) => (
-                    <button type="button" key={trip.id} className="team-line link-line" onClick={() => onGo("trips", trip.id)}>
-                      <Icon name="briefcase" size={14} />
-                      <span className="grow">{trip.title}{trip.destination ? ` · ${trip.destination}` : ""}</span>
-                      {trip.is_lead && <span className="pill plain muted">старший</span>}
-                    </button>
-                  ))}
-
-                  {e.stops.total > 0 ? (
-                    <button type="button" className="team-line link-line" disabled={!e.city_trip_id && !e.trips.length}
-                            onClick={() => onGo("trips", e.city_trip_id ?? e.trips[0]?.id)}>
-                      <Icon name="car" size={14} />
-                      <span className="grow">
-                        Адресов: <b>{e.stops.done}</b> из {e.stops.total}
-                        {e.stops.missed ? ` · не вышло ${e.stops.missed}` : ""}
-                      </span>
-                      <Icon name="chevronRight" size={14} />
-                    </button>
-                  ) : e.slots.length > 0 ? (
-                    <div className="team-line">
-                      <Icon name="calendar" size={14} />
-                      <span className="grow">
-                        Может выезжать: {e.slots.map((s) => (s.start ? `${s.start}–${s.end}` : "весь день")).join(", ")}
-                      </span>
-                    </div>
-                  ) : null}
-                  {e.stops.total > 0 && <div className="mini-bar"><i style={{ width: `${pct}%`, background: color }} /></div>}
-
-                  <div className="team-metrics">
-                    <span title="Приёмки в работе"><Icon name="checkCircle" size={13} /> {e.lab_open}</span>
-                    <span title="Черновики протоколов"><Icon name="pen" size={13} /> {e.drafts}</span>
-                    <span title="На нормоконтроле" className={e.ready ? "info" : ""}><Icon name="doc" size={13} /> {e.ready}</span>
-                    {e.rejected > 0 && <span title="Возвращены на доработку" className="bad"><Icon name="undo" size={13} /> {e.rejected}</span>}
-                    <span title="Открытые задачи" className={e.tasks_overdue ? "bad" : ""}>
-                      <Icon name="tasks" size={13} /> {e.tasks_open}{e.tasks_overdue ? ` (${e.tasks_overdue} просроч.)` : ""}
-                    </span>
-                    <span title="Адресов на 7 дней вперёд"><Icon name="calendar" size={13} /> {e.week_stops} на неделе</span>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+          {shown.length > 0 && (
+            <ListTable label="Сотрудники" className="team-table">
+              <thead>
+                <tr>
+                  <th>Сотрудник</th>
+                  <th className="hide-sm">Сейчас</th>
+                  <th className="num">Адреса</th>
+                  <th className="num hide-sm" title="Приёмки в работе">Приём.</th>
+                  <th className="num hide-sm hide-md" title="Черновики протоколов">Черн.</th>
+                  <th className="num hide-sm" title="Протоколы на нормоконтроле">Н/к</th>
+                  <th className="num hide-sm" title="Открытые задачи">Задачи</th>
+                  <th className="num hide-sm hide-md" title="Адресов на 7 дней вперёд">7 дн.</th>
+                </tr>
+              </thead>
+              <tbody>
+                {shown.map((e) => {
+                  const color = colors.get(e.id);
+                  const pct = e.stops.total ? Math.round((e.stops.done / e.stops.total) * 100) : 0;
+                  const stopsTrip = e.city_trip_id ?? e.trips[0]?.id;
+                  return (
+                    <tr key={e.id} style={{ "--vc": color } as CSSProperties}>
+                      <td className="lt-main">
+                        <div className="team-who">
+                          <span className="avatar sm" style={{ background: color }}>{initials(e.full_name)}</span>
+                          <div className="grow">
+                            <b>{e.full_name}</b>
+                            <div className="sub">{e.position || "—"}</div>
+                          </div>
+                        </div>
+                        <div className="only-sm team-sm">
+                          <span className={`pill ${STATE[e.state].tone}`}>{STATE[e.state].label}</span>
+                          {e.trips.map((trip) => (
+                            <button type="button" key={trip.id} className="link team-trip" onClick={() => onGo("trips", trip.id)}>
+                              {trip.title}{trip.is_lead ? " · старший" : ""}
+                            </button>
+                          ))}
+                          <div className="sub">
+                            приёмок {e.lab_open} · черн. {e.drafts} · н/к {e.ready} · задач {e.tasks_open}
+                            {e.tasks_overdue ? <span className="bad-text"> ({e.tasks_overdue} просроч.)</span> : null}
+                          </div>
+                        </div>
+                      </td>
+                      <td className="hide-sm">
+                        <span className={`pill ${STATE[e.state].tone}`}>{STATE[e.state].label}</span>
+                        {e.trips.map((trip) => (
+                          <button type="button" key={trip.id} className="link team-trip" onClick={() => onGo("trips", trip.id)}>
+                            {trip.title}{trip.is_lead ? " · старший" : ""}
+                          </button>
+                        ))}
+                        {e.stops.total === 0 && e.slots.length > 0 && (
+                          <div className="sub">Может: {e.slots.map((s) => (s.start ? `${s.start}–${s.end}` : "весь день")).join(", ")}</div>
+                        )}
+                      </td>
+                      <td className="num">
+                        {e.stops.total > 0 ? (
+                          <button type="button" className="link" disabled={!stopsTrip} onClick={() => onGo("trips", stopsTrip)}>
+                            <span className="data">{e.stops.done}/{e.stops.total}</span>
+                          </button>
+                        ) : "—"}
+                        {e.stops.total > 0 && <div className="mini-bar"><i style={{ width: `${pct}%`, background: color }} /></div>}
+                        {e.stops.missed > 0 && <div className="sub">не вышло {e.stops.missed}</div>}
+                      </td>
+                      <td className="num hide-sm">{e.lab_open || <span className="faint">0</span>}</td>
+                      <td className="num hide-sm hide-md">{e.drafts || <span className="faint">0</span>}</td>
+                      <td className="num hide-sm">
+                        {e.ready ? <span className="info-text">{e.ready}</span> : <span className="faint">0</span>}
+                        {e.rejected > 0 && <div className="sub bad-text" title="Возвращены на доработку">возвр. {e.rejected}</div>}
+                      </td>
+                      <td className="num hide-sm">
+                        {e.tasks_open || <span className="faint">0</span>}
+                        {e.tasks_overdue > 0 && <div className="sub bad-text">{e.tasks_overdue} просроч.</div>}
+                      </td>
+                      <td className="num hide-sm hide-md">{e.week_stops || <span className="faint">0</span>}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </ListTable>
+          )}
         </section>
 
         <aside>

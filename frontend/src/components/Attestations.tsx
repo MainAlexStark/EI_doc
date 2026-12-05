@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ApiError, call, deleteAttestation, json, type Me } from "../api";
 import Icon from "../ui/Icon";
+import { ChevronCell, ListTable, rowLink } from "../ui/ListTable";
 import { confirmDialog, Modal } from "../ui/Modal";
 import { Alert, EmptyState, PageActions, SearchField, Spinner } from "../ui/controls";
 import { toast } from "../ui/Toast";
@@ -126,7 +127,7 @@ function AttestationList({ me, onOpen, initialCreate }: { me: Me | null; onOpen:
   }, [load]);
 
   return (
-    <div className="narrow attestation">
+    <div className="narrow attestation wide-narrow">
       {canCreate && (
         <PageActions>
           <button type="button" className="primary" onClick={() => setCreating(true)}>
@@ -150,19 +151,31 @@ function AttestationList({ me, onOpen, initialCreate }: { me: Me | null; onOpen:
           {!query && "Испытательное оборудование (холодильники, термостаты, шкафы) аттестуется здесь — по программе и с расчётом."}
         </EmptyState>
       ) : (
-        <div className="card-list">
-          {items.map((a) => (
-            <button key={a.id} type="button" className="card tap" onClick={() => onOpen(a.id)}>
-              <div className="card-head">
-                <div className="grow">
-                  <b>{a.name}</b> <span className="sub">зав. № {a.serial_number}</span>
-                  <div className="sub">{a.owner}</div>
-                </div>
-                <StatusPills a={a} />
-              </div>
-            </button>
-          ))}
-        </div>
+        <ListTable label="Аттестации ИО">
+          <thead>
+            <tr>
+              <th>Оборудование</th>
+              <th className="nowrap hide-sm">Зав. №</th>
+              <th className="hide-sm">Владелец</th>
+              <th>Протокол</th>
+              <th aria-hidden="true" />
+            </tr>
+          </thead>
+          <tbody>
+            {items.map((a) => (
+              <tr key={a.id} {...rowLink(() => onOpen(a.id))}>
+                <td className="lt-main">
+                  <b>{a.name}</b>
+                  <div className="sub only-sm">зав. № {a.serial_number}{a.owner ? ` · ${a.owner}` : ""}</div>
+                </td>
+                <td className="cell-mono nowrap hide-sm">{a.serial_number}</td>
+                <td className="hide-sm">{a.owner}</td>
+                <td><StatusPills a={a} /></td>
+                <ChevronCell />
+              </tr>
+            ))}
+          </tbody>
+        </ListTable>
       )}
     </div>
   );

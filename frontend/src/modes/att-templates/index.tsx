@@ -14,6 +14,7 @@ import Attestations from "../../components/Attestations";
 import { scoreText } from "../../ui/CommandPalette";
 import { EmptyState } from "../../ui/EmptyState";
 import Icon from "../../ui/Icon";
+import { ChevronCell, ListTable, rowLink } from "../../ui/ListTable";
 import { SkeletonList } from "../../ui/Skeleton";
 import { SearchField, Segmented } from "../../ui/controls";
 import { usePersistent } from "../../ui/hooks";
@@ -195,37 +196,54 @@ export default function AttTemplatesMode({ me, isReviewer, refreshCounts }: Mode
         ) : !groups.length ? (
           <EmptyState compact icon="search" title="Ничего не нашлось" secondary={{ label: "Сбросить фильтр", onClick: () => { setFilter("all"); setQuery(""); } }} />
         ) : (
-          <div className="att-kinds">
+          <ListTable label="Шаблоны аттестации" className="att-table">
+            <thead>
+              <tr>
+                <th>Шаблон</th>
+                <th className="hide-sm">Откуда</th>
+                <th className="num hide-sm">Применён</th>
+                <th>Статус</th>
+                <th aria-hidden="true" />
+              </tr>
+            </thead>
             {groups.map((g) => (
-              <section key={g.kind} className="att-kind card">
-                <div className="att-kind-head">
-                  <span className="si-row-icon"><Icon name="thermometer" size={16} /></span>
-                  <b className="grow">{g.kind}</b>
-                  {canEdit && (
-                    <button type="button" className="sm" onClick={() => setView({ kind: "new", equipment: g.kind })}>
-                      <Icon name="plus" size={14} /> Ещё шаблон
-                    </button>
-                  )}
-                </div>
-                <div className="si-rows">
-                  {g.items.map((p) => (
-                    <button key={p.id} type="button" className={`si-row ${p.needs_review ? "review" : ""}`} onClick={() => setView({ kind: "program", id: p.id })}>
-                      <span className="si-row-main">
+              <tbody key={g.kind}>
+                <tr className="group-row">
+                  <td colSpan={5}>
+                    <div className="att-kind-head">
+                      <Icon name="thermometer" size={14} />
+                      <span className="grow">{g.kind}</span>
+                      {canEdit && (
+                        <button type="button" className="sm ghost" onClick={() => setView({ kind: "new", equipment: g.kind })}>
+                          <Icon name="plus" size={13} /> Ещё шаблон
+                        </button>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+                {g.items.map((p) => {
+                  const origin = p.created_via_assistant ? "собрал ассистент" : p.source_attestation_id ? "по проведённой аттестации" : p.created_by ? `завёл ${p.created_by}` : "—";
+                  return (
+                    <tr key={p.id} {...rowLink(() => setView({ kind: "program", id: p.id }), [p.needs_review ? "is-warn" : "", p.is_active ? "" : "is-off"].join(" "))}>
+                      <td className="lt-main">
                         <b>{p.title}</b>
-                        <span className="sub">
-                          {[p.created_via_assistant ? "собрал ассистент" : p.source_attestation_id ? "по проведённой аттестации" : p.created_by && `завёл ${p.created_by}`,
-                            p.used ? `применён ${p.used} раз` : "ещё не применялся"].filter(Boolean).join(" · ")}
-                        </span>
-                      </span>
-                      {!p.is_active && <span className="pill muted">выключен</span>}
-                      <span className={`pill ${p.needs_review ? "warn" : "ok"}`}>{p.needs_review ? "на проверке" : "проверен"}</span>
-                      <Icon name="chevronRight" size={16} className="si-row-go" />
-                    </button>
-                  ))}
-                </div>
-              </section>
+                        <div className="sub only-sm">{origin} · {p.used ? `применён ${p.used} раз` : "ещё не применялся"}</div>
+                      </td>
+                      <td className="hide-sm">{origin}</td>
+                      <td className="num hide-sm">{p.used || <span className="muted">—</span>}</td>
+                      <td>
+                        <div className="lt-pills">
+                          {!p.is_active && <span className="pill muted">выключен</span>}
+                          <span className={`pill ${p.needs_review ? "warn" : "ok"}`}>{p.needs_review ? "на проверке" : "проверен"}</span>
+                        </div>
+                      </td>
+                      <ChevronCell />
+                    </tr>
+                  );
+                })}
+              </tbody>
             ))}
-          </div>
+          </ListTable>
         )}
         {canEdit && !loading && missingKinds.length > 0 && (
           <div className="att-missing-kinds">

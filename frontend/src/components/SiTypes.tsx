@@ -14,6 +14,7 @@ import { rememberMpi, useFifMpi } from "../mpi";
 import RstStatus from "./RstStatus";
 import SiTypeForm, { loadPresets, type SiTypeDraft } from "./SiTypeForm";
 import StandardKits from "./StandardKits";
+import { ListTable, rowLink } from "../ui/ListTable";
 import VerificationTemplates from "./VerificationTemplates";
 
 const REVIEWER_ROLES = new Set(["owner", "head", "metrologist"]);
@@ -226,47 +227,54 @@ export default function SiTypes({ me, onChanged }: { me: Me | null; onChanged?: 
           )}
 
           {!loading && items.length > 0 && (
-            <div className="card-list">
-              {items.map((item) => (
-                <div className="card type-row" key={item.id}>
-                  <div className="grow">
-                    <div className="pick-top">
-                      <span>
-                        <b>{item.name}</b>
-                        {item.needs_review && <span className="pill warn" style={{ marginLeft: 8 }}>ждёт проверки</span>}
-                      </span>
-                      <MpiBadge mpi={[{ parameter: "", months: item.verification_interval_months }]} />
-                    </div>
-                    <div className="meta">
-                      <span>№ <span className="cell-mono">{item.registry_number}</span></span>
-                      <span>{item.manufacturer || "изготовитель не указан"}</span>
-                      {item.needs_review ? (
-                        <span>завёл {item.created_by_name || "—"}</span>
-                      ) : (
-                        item.reviewed_by_name && <span><Icon name="check" size={12} /> проверил {item.reviewed_by_name}</span>
-                      )}
-                      <TemplateBadge item={item} />
-                    </div>
-                  </div>
-                  <div className="row">
-                    {item.calculator_key !== "water_meter" && (
-                      <button type="button" className="sm" title="Чат с ассистентом и протокол по шаблону рядом"
-                        onClick={() => (window.location.hash = `#/si-templates/${item.id}`)}>
-                        <Icon name="layers" size={14} /> Шаблон протокола
-                      </button>
-                    )}
-                    {canReview && item.needs_review && (
-                      <button type="button" className="primary sm" disabled={busy === item.id} onClick={() => void confirm(item)}>
-                        <Icon name="check" size={14} /> Всё верно
-                      </button>
-                    )}
-                    <button type="button" className="sm" onClick={() => setOpen(item)}>
-                      Открыть
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
+            <ListTable label="Типы СИ" className="si-type-table">
+              <thead>
+                <tr>
+                  <th>Тип СИ</th>
+                  <th className="nowrap">№ в реестре</th>
+                  <th className="hide-sm">Изготовитель</th>
+                  <th className="hide-sm">МПИ</th>
+                  <th className="hide-sm">Шаблон</th>
+                  <th className="hide-sm hide-md">Проверка</th>
+                  <th aria-hidden="true" />
+                </tr>
+              </thead>
+              <tbody>
+                {items.map((item) => (
+                  <tr key={item.id} {...rowLink(() => setOpen(item))}>
+                    <td className="lt-main">
+                      <b>{item.name}</b>
+                      {item.needs_review && <> <span className="pill warn">ждёт проверки</span></>}
+                      <div className="sub only-sm">{[item.manufacturer, item.verification_interval_months ? `МПИ ${item.verification_interval_months} мес.` : ""].filter(Boolean).join(" · ")}</div>
+                    </td>
+                    <td className="cell-mono nowrap">{item.registry_number}</td>
+                    <td className="hide-sm">{item.manufacturer || <span className="muted">—</span>}</td>
+                    <td className="nowrap hide-sm"><MpiBadge mpi={[{ parameter: "", months: item.verification_interval_months }]} /></td>
+                    <td className="hide-sm"><TemplateBadge item={item} /></td>
+                    <td className="hide-sm hide-md">
+                      {item.needs_review
+                        ? <span className="muted">завёл {item.created_by_name || "—"}</span>
+                        : item.reviewed_by_name ? <span className="muted"><Icon name="check" size={12} /> {item.reviewed_by_name}</span> : <span className="muted">—</span>}
+                    </td>
+                    <td className="actions-cell" onClick={(e) => e.stopPropagation()}>
+                      <div className="row-actions">
+                        {item.calculator_key !== "water_meter" && (
+                          <button type="button" className="sm" title="Шаблон протокола: чат с ассистентом и протокол рядом"
+                            onClick={() => (window.location.hash = `#/si-templates/${item.id}`)}>
+                            <Icon name="layers" size={14} /><span className="hide-sm"> Шаблон</span>
+                          </button>
+                        )}
+                        {canReview && item.needs_review && (
+                          <button type="button" className="primary sm" disabled={busy === item.id} onClick={() => void confirm(item)}>
+                            <Icon name="check" size={14} /><span className="hide-sm"> Всё верно</span>
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </ListTable>
           )}
 
           {view === "all" && fifState !== "idle" && (
