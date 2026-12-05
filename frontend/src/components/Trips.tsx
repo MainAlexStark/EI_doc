@@ -334,7 +334,7 @@ export default function Trips({
   );
 }
 
-function TripCard({ trip, showLead, onOpen }: { trip: TripBrief; showLead: boolean; onOpen: () => void }) {
+export function TripCard({ trip, showLead, onOpen }: { trip: TripBrief; showLead: boolean; onOpen: () => void }) {
   const people = [trip.lead.full_name, ...trip.members.map((member) => member.full_name)];
   const line = [
     dateRange(trip.date_start, trip.date_end),

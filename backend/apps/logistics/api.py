@@ -394,6 +394,24 @@ class TripListView(APIView):
         kind = request.query_params.get("kind")
         if kind:
             qs = qs.filter(kind=kind)
+        # Общий список выездов: состояние списком, сотрудник (старший или участник), поиск.
+        statuses = [s for s in (request.query_params.get("status") or "").split(",") if s in TripStatus.values]
+        if statuses:
+            qs = qs.filter(status__in=statuses)
+        employee = request.query_params.get("employee")
+        if employee and employee.isdigit():
+            qs = qs.filter(pk__in=Trip.objects.filter(Q(lead_id=employee) | Q(members__id=employee)).values("pk"))
+        q = (request.query_params.get("q") or "").strip()
+        if q:
+            match = Trip.objects.filter(
+                Q(title__icontains=q) | Q(destination__icontains=q) | Q(note__icontains=q)
+                | Q(lead__full_name__icontains=q) | Q(members__full_name__icontains=q)
+                | Q(procurement__number__icontains=q) | Q(procurement__contract_number__icontains=q)
+                | Q(procurement__customer__name__icontains=q)
+                | Q(stops__site__address__icontains=q) | Q(stops__client__name__icontains=q)
+                | Q(stops__contact_name__icontains=q) | Q(stops__contact_phone__icontains=q)
+            )
+            qs = qs.filter(pk__in=match.values("pk"))
         # Окно дат: командировка попадает, если её даты пересекают [date_from; date_to].
         date_from, date_to = _date_param(request, "date_from"), _date_param(request, "date_to")
         if date_from:

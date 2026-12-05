@@ -183,6 +183,25 @@ class ClassicTripTests(Base):
         assert (row["stops_total"], row["stops_done"], row["instruments_entered"]) == (1, 1, 1)
         assert self.api.get("/api/trips/", {"state": "closed"}).data == []
 
+    def test_list_search_and_filters(self):
+        first = self.make_trip(lead_id=self.verifier.pk)
+        self.api.post(f"/api/trips/{first['id']}/stops/", {"address": "ул Ленина, 1"}, format="json")
+        second = self.make_trip(title="Котельнич", destination="Котельнич", date_start="2026-10-02",
+                                date_end="2026-10-03", member_ids=[self.other.pk])
+        Trip.objects.filter(pk=second["id"]).update(status=TripStatus.DONE)
+
+        ids = lambda **params: [row["id"] for row in self.api.get("/api/trips/", params).data]  # noqa: E731
+        assert ids() == [first["id"], second["id"]]
+        assert ids(q="Ленина") == [first["id"]]
+        assert ids(q="Котельнич") == [second["id"]]
+        assert ids(q="Поверитель") == [first["id"]]
+        assert ids(employee=self.other.pk) == [second["id"]]
+        assert ids(status="done,cancelled") == [second["id"]]
+        assert ids(status="planned", q="Котельнич") == []
+        assert ids(date_from="2026-11-01") == [first["id"]]
+        page = self.api.get("/api/trips/", {"page_size": 1, "page": 1}).data
+        assert (page["count"], page["next_page"], len(page["results"])) == (2, 2, 1)
+
     def test_reorder(self):
         trip = self.make_trip()
         url = f"/api/trips/{trip['id']}/stops/"
