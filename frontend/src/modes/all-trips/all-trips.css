@@ -1,25 +1,10 @@
-/* «Все выезды»: таблица с разделителями по дням. */
+/* «Все выезды»: общая list-table (styles.css), здесь — только счётчик и сортировка по датам. */
 .all-trips-total { margin: 0 4px 8px; }
-.all-trips-table tr.group-row td {
-  background: var(--surface-2); font-size: 12px; font-weight: 600; color: var(--ink-2);
-  padding: 6px 12px; text-transform: none;
-}
-.all-trips-table tr.group-row:hover { background: none; }
-.all-trips-table tr.group-row .count,
-.all-trips-day .count { font-weight: 500; color: var(--faint); margin-left: 4px; }
-.all-trips-table tr.cancelled td { color: var(--muted); }
-.all-trips-table tr.cancelled .cell-main { text-decoration: line-through; color: var(--muted); }
-.all-trips-table .st.active { color: var(--ok); font-weight: 500; }
-.all-trips-table .st.planned { color: var(--accent-ink); }
-.all-trips-table .st.done { color: var(--muted); }
-.all-trips-table .st.cancelled { color: var(--crit); }
+table.list-table tr.group-row .count { font-weight: 500; color: var(--faint); margin-left: 4px; }
 .th-sort {
   all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 3px;
   font: inherit; color: inherit;
 }
 .th-sort:hover { color: var(--ink); }
-.all-trips-day {
-  font-size: 12px; font-weight: 600; color: var(--ink-2); background: var(--surface-2);
-  padding: 6px 14px;
-}
+.th-sort:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
 .th-sort .flip { display: inline-flex; transform: rotate(180deg); }

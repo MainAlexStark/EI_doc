@@ -2,17 +2,18 @@
  *
  *  Сгруппирован по дню выезда (свежие сверху), поиск и фильтры — как в журнале: строка
  *  поиска и свёрнутая панель «Фильтры» (вид, состояние, сотрудник, период). На компьютере —
- *  таблица (одна строка — один выезд, клик по «Даты» меняет порядок), на телефоне — строки m-list. Страницы
+ *  общая список-таблица ui/ListTable (одна строка — один выезд, клик по «Даты» меняет порядок). Страницы
  *  догружаются кнопкой «Показать ещё», чтобы группы по датам не рвались.
  *  Сервер: GET /api/trips/?q=&kind=&status=&employee=&date_from=&date_to=&page= (TripListView). */
 
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { fetchEmployees, fetchTripsPage, type Employee, type TripBrief, type TripFilters } from "../../api";
-import { dateRange, errorText, plural } from "../../components/tripUtil";
+import { TRIP_TONE, dateRange, errorText, instruments, plural } from "../../components/tripUtil";
 import { EmptyState } from "../../ui/EmptyState";
 import Icon from "../../ui/Icon";
 import { Alert, SearchField } from "../../ui/controls";
 import { PHONE, useMediaQuery } from "../../ui/hooks";
+import { ChevronCell, ListTable, rowLink } from "../../ui/ListTable";
 import { useModeAction } from "../../ui/modeActions";
 import { SkeletonList } from "../../ui/Skeleton";
 import type { ModeProps } from "../types";
@@ -53,8 +54,6 @@ const KIND: Record<TripBrief["kind"], string> = { city: "город", classic: "
 /** «Иванов П. С. +2» — старший и сколько с ним. */
 const people = (trip: TripBrief) =>
   trip.members.length ? `${trip.lead.full_name} +${trip.members.length}` : trip.lead.full_name;
-
-const progress = (trip: TripBrief) => (trip.stops_total > 0 ? `${trip.stops_done}/${trip.stops_total}` : "");
 
 const tripsWord = (n: number) => `${n} ${plural(n, "выезд", "выезда", "выездов")}`;
 
@@ -211,72 +210,57 @@ export default function AllTripsMode({ isManager, go }: ModeProps) {
             {loading && <span className="spinner sm" style={{ marginLeft: 8, verticalAlign: -2 }} />}
           </p>
 
-          {phone ? (
-            <div className="m-list">
+          <ListTable label="Все выезды">
+            <thead>
+              <tr>
+                <th>Выезд</th>
+                <th className="hide-sm">
+                  <button type="button" className="th-sort" onClick={() => update({ ordering: filters.ordering === "date" ? "" : "date" })}
+                    title={filters.ordering === "date" ? "Сначала свежие" : "Сначала давние"}>
+                    Даты <span className={filters.ordering === "date" ? "flip" : ""}><Icon name="chevronDown" size={12} /></span>
+                  </button>
+                </th>
+                <th className="hide-sm">Кто едет</th>
+                <th className="hide-sm">Статус</th>
+                <th className="num">Адреса</th>
+                <th aria-hidden="true" />
+              </tr>
+            </thead>
+            <tbody>
               {groups.map(([day, trips]) => (
                 <Fragment key={day}>
-                  <div className="all-trips-day">{day === NO_DATE ? "Без даты" : dayTitle(day)} <span className="count">{trips.length}</span></div>
-                  {trips.map((trip) => (
-                    <button type="button" className="m-row" key={trip.id} onClick={() => open(trip)}>
-                      <div className="grow">
-                        <div className="row" style={{ justifyContent: "space-between" }}>
-                          <span className="m-title">{trip.title}</span>
-                          <span className="sub num">{progress(trip)}</span>
-                        </div>
-                        <div className="m-meta">{[KIND[trip.kind], trip.status_display, people(trip)].filter(Boolean).join(" · ")}</div>
-                      </div>
-                    </button>
-                  ))}
+                  <tr className="group-row">
+                    <td colSpan={6}>{day === NO_DATE ? "Без даты" : dayTitle(day)} <span className="count">{trips.length}</span></td>
+                  </tr>
+                  {trips.map((trip) => {
+                    const where = [KIND[trip.kind], trip.destination && trip.destination !== trip.title ? trip.destination : ""].filter(Boolean).join(" · ");
+                    return (
+                      <tr key={trip.id} {...rowLink(() => open(trip), trip.status === "cancelled" ? "is-off" : trip.status === "active" ? "is-live" : "")}>
+                        <td className="lt-main">
+                          <b>{trip.title}</b>
+                          <div className="sub hide-sm">{where}</div>
+                          <div className="sub only-sm">{[dateRange(trip.date_start, trip.date_end), where, people(trip), trip.status_display].filter(Boolean).join(" · ")}</div>
+                        </td>
+                        <td className="nowrap hide-sm">{dateRange(trip.date_start, trip.date_end)}</td>
+                        <td className="nowrap hide-sm">{people(trip)}</td>
+                        <td className="hide-sm">
+                          <div className="lt-pills">
+                            <span className={`pill ${TRIP_TONE[trip.status]}`}>{trip.status_display}</span>
+                            {trip.procurement && <span className="pill purple plain">Закупка {trip.procurement.label}</span>}
+                          </div>
+                        </td>
+                        <td className="num">
+                          <span className="data">{trip.stops_total > 0 ? `${trip.stops_done}/${trip.stops_total}` : "—"}</span>
+                          {trip.instruments_entered > 0 && <div className="sub">{instruments(trip.instruments_entered)}</div>}
+                        </td>
+                        <ChevronCell />
+                      </tr>
+                    );
+                  })}
                 </Fragment>
               ))}
-            </div>
-          ) : (
-            <div className="table-wrap">
-              <table className="data-table all-trips-table">
-                <thead>
-                  <tr>
-                    <th>
-                      <button type="button" className="th-sort" onClick={() => update({ ordering: filters.ordering === "date" ? "" : "date" })}
-                        title={filters.ordering === "date" ? "Сначала свежие" : "Сначала давние"}>
-                        Даты <span className={filters.ordering === "date" ? "flip" : ""}><Icon name="chevronDown" size={12} /></span>
-                      </button>
-                    </th>
-                    <th>Выезд</th>
-                    <th>Вид</th>
-                    <th>Состояние</th>
-                    <th>Кто едет</th>
-                    <th>Закупка</th>
-                    <th className="right">Адреса</th>
-                    <th className="right">Приборы</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {groups.map(([day, trips]) => (
-                    <Fragment key={day}>
-                      <tr className="group-row">
-                        <td colSpan={8}>{day === NO_DATE ? "Без даты" : dayTitle(day)} <span className="count">{trips.length}</span></td>
-                      </tr>
-                      {trips.map((trip) => (
-                        <tr key={trip.id} className={`clickable ${trip.status === "cancelled" ? "cancelled" : ""}`} onClick={() => open(trip)}>
-                          <td className="num">{dateRange(trip.date_start, trip.date_end)}</td>
-                          <td>
-                            <div className="cell-main">{trip.title}</div>
-                            {trip.destination && trip.destination !== trip.title && <div className="sub">{trip.destination}</div>}
-                          </td>
-                          <td className="nowrap">{KIND[trip.kind]}</td>
-                          <td className="nowrap"><span className={`st ${trip.status}`}>{trip.status_display}</span></td>
-                          <td>{people(trip)}</td>
-                          <td className="nowrap">{trip.procurement ? trip.procurement.label : <span className="muted">—</span>}</td>
-                          <td className="num right">{trip.stops_total > 0 ? `${trip.stops_done} из ${trip.stops_total}` : <span className="muted">—</span>}</td>
-                          <td className="num right">{trip.instruments_entered || <span className="muted">—</span>}</td>
-                        </tr>
-                      ))}
-                    </Fragment>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
+            </tbody>
+          </ListTable>
 
           {nextPage != null && (
             <div className="row" style={{ justifyContent: "center", margin: "16px 0" }}>
