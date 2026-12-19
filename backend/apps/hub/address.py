@@ -25,6 +25,9 @@ logger = logging.getLogger(__name__)
 SUGGEST_URL = "https://suggestions.dadata.ru/suggestions/api/4_1/rs/suggest/address"
 IPLOCATE_URL = "https://suggestions.dadata.ru/suggestions/api/4_1/rs/iplocate/address"
 
+#: Координатам подсказки верим только до уровня дома (qc_geo 0 — сам дом, 1 — ближайший дом).
+PRECISE_QC_GEO = ("0", "1")
+
 
 @dataclass
 class AddressSuggestion:
@@ -35,6 +38,7 @@ class AddressSuggestion:
     city: str = ""
     latitude: float | None = None
     longitude: float | None = None
+    qc_geo: str = ""  # точность координат DaData: 0 — дом, 1 — соседний дом, 2 — улица, 3/4 — пункт/город
     raw: dict[str, Any] = field(default_factory=dict)
 
 
@@ -115,6 +119,11 @@ class DaDataClient:
         data = item.get("data") or {}
         district = data.get("city_district_with_type") or data.get("area_with_type") or ""
         lat, lon = data.get("geo_lat"), data.get("geo_lon")
+        qc_geo = str(data.get("qc_geo") if data.get("qc_geo") is not None else "")
+        if qc_geo not in PRECISE_QC_GEO:
+            # Координаты улицы или центра пункта — до километров мимо дома (в селе ещё больше).
+            # Точка не там хуже, чем никакой: её поставит геокодер с проверкой или телефон.
+            lat = lon = None
         return AddressSuggestion(
             value=item.get("value") or "",
             postal_code=data.get("postal_code") or "",
@@ -123,5 +132,6 @@ class DaDataClient:
             city=data.get("city") or data.get("settlement") or "",
             latitude=float(lat) if lat else None,
             longitude=float(lon) if lon else None,
+            qc_geo=qc_geo,
             raw=item,
         )
