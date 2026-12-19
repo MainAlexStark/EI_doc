@@ -67,6 +67,31 @@ def _in_region(*names: str) -> bool:
     return not stem or any(stem in _norm(name) for name in names)
 
 
+#: Кандидаты дальше друг от друга — это разные дома, а не один и тот же: какой нужен, не знаем.
+AMBIGUOUS_SPREAD_KM = 0.5
+
+
+def _pick(candidates: list[tuple[Point, str]], address: str) -> Point | None:
+    """Один дом из нескольких подходящих — или None, если они в разных местах.
+
+    В городской округ входят бывшие посёлки со своими улицами: «Киров, улица Горького, 4»
+    есть и в центре, и в Лянгасово (17 км). Такой посёлок приходит частью адреса (suburb).
+    Назван в адресе — берём его, иначе — дом без такой части; остались разные места — точки нет.
+    """
+    from apps.logistics.matrix import haversine_km
+
+    if not candidates:
+        return None
+    text = _norm(address)
+    named = [c for c in candidates if c[1] and _norm(c[1]) in text]
+    plain = [c for c in candidates if not c[1]]
+    chosen = named or plain or candidates
+    first = chosen[0][0]
+    if any(haversine_km(first, point) > AMBIGUOUS_SPREAD_KM for point, _ in chosen[1:]):
+        return None
+    return first
+
+
 def _dadata(address: str, hint: str = "") -> Point | None:
     """Точка из подсказки DaData — только если она до дома (qc_geo 0/1, см. hub.address)."""
     client = DaDataClient(timeout=4.0)
@@ -108,6 +133,7 @@ def _dgis(address: str, hint: str = "") -> Point | None:
         logger.info("geocode: 2ГИС недоступен: %s", exc)
         return None
     wanted = _norm(place)
+    candidates: list[tuple[Point, str]] = []
     for item in found.get("items") or []:
         if not isinstance(item, dict) or item.get("type") != "building":
             continue
@@ -116,12 +142,13 @@ def _dgis(address: str, hint: str = "") -> Point | None:
         places = [_norm(d.get("name", "")) for d in divisions if d.get("type") in ("city", "settlement")]
         if not regions or not _in_region(*regions) or wanted not in places:
             continue
+        part = next((d.get("name", "") for d in divisions if d.get("type") == "living_area"), "")
         point = item.get("point") or {}
         try:
-            return float(point["lat"]), float(point["lon"])
+            candidates.append(((float(point["lat"]), float(point["lon"])), part))
         except (KeyError, TypeError, ValueError):
             continue
-    return None
+    return _pick(candidates, address)
 
 
 _APARTMENT = re.compile(r",?\s*\b(кв|квартира|оф|офис|пом|помещение|ком|комната)\.?\s*№?\s*[\w/-]+\s*$", re.IGNORECASE)
@@ -187,6 +214,7 @@ def _nominatim(address: str, hint: str = "") -> Point | None:
         logger.info("geocode: Nominatim недоступен: %s", exc)
         return None
     wanted = _norm(place)
+    candidates: list[tuple[Point, str]] = []
     for item in found if isinstance(found, list) else []:
         if not isinstance(item, dict):
             continue
@@ -197,10 +225,10 @@ def _nominatim(address: str, hint: str = "") -> Point | None:
         if not _in_region(details.get("state", ""), details.get("region", "")):
             continue
         try:
-            return float(item["lat"]), float(item["lon"])
+            candidates.append(((float(item["lat"]), float(item["lon"])), str(details.get("suburb") or "")))
         except (KeyError, TypeError, ValueError):
             continue
-    return None
+    return _pick(candidates, address)
 
 
 def geocode(address: str, hint: str = "") -> Point | None:

@@ -459,6 +459,24 @@ class GeocodeTests(TestCase):
             assert geocode.geocode("Слободской, ул Советская, 10") is None  # середина улицы и чужая область
             assert get.call_args.kwargs["params"]["addressdetails"] == 1
 
+    @override_settings(GEOCODER="nominatim")
+    def test_nominatim_namesake_street_in_a_suburb_of_the_city(self):
+        # Живой ответ: «Киров, улица Горького, 4» первым отдаёт Лянгасово — в 17 км от центра.
+        lyangasovo = {"lat": "58.5176672", "lon": "49.4524371",
+                      "display_name": "4, улица Горького, Лянгасово, Ленинский район, Киров, городской округ Киров, Кировская область",
+                      "address": {"house_number": "4", "suburb": "Лянгасово", "city": "Киров", "state": "Кировская область"}}
+        centre = {"lat": "58.6098367", "lon": "49.6503626",
+                  "display_name": "4, улица Горького, Ленинский район, Киров, городской округ Киров, Кировская область",
+                  "address": {"house_number": "4", "city": "Киров", "state": "Кировская область"}}
+        answer = mock.Mock(**{"json.return_value": [lyangasovo, centre], "raise_for_status.return_value": None})
+        with mock.patch("apps.logistics.geocode.requests.get", return_value=answer):
+            assert geocode.geocode("Киров, улица Горького, 4") == (58.6098367, 49.6503626)
+            assert geocode.geocode("Киров, Лянгасово, улица Горького, 4") == (58.5176672, 49.4524371)
+        two_villages = dict(lyangasovo, address=dict(lyangasovo["address"], suburb=""))
+        answer = mock.Mock(**{"json.return_value": [two_villages, centre], "raise_for_status.return_value": None})
+        with mock.patch("apps.logistics.geocode.requests.get", return_value=answer):
+            assert geocode.geocode("Киров, улица Горького, 5") is None  # два дома в разных местах — не гадаем
+
     @override_settings(GEOCODER="2gis", DGIS_API_KEY="k")
     def test_2gis_needs_building_in_the_same_place_and_region(self):
         def item(kind, lat, region, city):
