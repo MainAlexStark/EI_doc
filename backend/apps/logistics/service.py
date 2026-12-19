@@ -419,7 +419,7 @@ def locate_missing(trip: Trip, *, limit: int = 20) -> dict:
     )
     found = 0
     for index, site in enumerate(pending[:limit]):
-        if index and geocode.mode() != "dadata":
+        if index and geocode.mode() not in ("dadata", "2gis"):
             time.sleep(1.0)
         point = geocode.geocode(site.address, trip.destination)
         if point:

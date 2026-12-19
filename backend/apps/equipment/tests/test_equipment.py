@@ -47,7 +47,7 @@ def card(**over) -> dict:
         "instruments": [{
             "name": "Термометр лабораторный электронный LTA/Б-Э", "serial_number": "871455",
             "characteristics": "(-50…200) °С, ПГ ±0,02 °С", "verification": "Свидетельство № С-БЭ/19-12-2025/490442737",
-            "valid_until": "2026-12-18",
+            "valid_until": (timezone.localdate() + dt.timedelta(days=365)).isoformat(),  # не истекает со временем
         }],
         "plan": copy.deepcopy(FRIDGE_PLAN),
     }

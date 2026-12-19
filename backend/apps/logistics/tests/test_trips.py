@@ -433,9 +433,11 @@ class GeocodeTests(TestCase):
         # Живой ответ: по «Слободской, ул Советская, 10» первой идёт деревня Бобино Слободского района.
         found = [
             {"lat": "58.6971", "lon": "49.7610",
-             "display_name": "10, Советская улица, Бобино, Бобинское сельское поселение, Слободской район, Кировская область"},
+             "display_name": "10, Советская улица, Бобино, Бобинское сельское поселение, Слободской район, Кировская область",
+             "address": {"house_number": "10", "village": "Бобино", "state": "Кировская область"}},
             {"lat": "58.7312", "lon": "50.1668",
-             "display_name": "10, Советская улица, Слободской, городской округ Слободской, Кировская область"},
+             "display_name": "10, Советская улица, Слободской, городской округ Слободской, Кировская область",
+             "address": {"house_number": "10", "town": "Слободской", "state": "Кировская область"}},
         ]
         answer = mock.Mock(**{"json.return_value": found, "raise_for_status.return_value": None})
         with mock.patch("apps.logistics.geocode.requests.get", return_value=answer) as get:
@@ -445,6 +447,67 @@ class GeocodeTests(TestCase):
         only_wrong = mock.Mock(**{"json.return_value": found[:1], "raise_for_status.return_value": None})
         with mock.patch("apps.logistics.geocode.requests.get", return_value=only_wrong):
             assert geocode.geocode("Слободской, ул Советская, 10") is None  # чужая деревня хуже, чем ничего
+
+    @override_settings(GEOCODER="nominatim")
+    def test_nominatim_street_without_house_or_other_region_is_rejected(self):
+        street = {"lat": "58.73", "lon": "50.17", "display_name": "Советская улица, Слободской, Кировская область",
+                  "address": {"town": "Слободской", "state": "Кировская область"}}
+        namesake = {"lat": "55.1", "lon": "37.5", "display_name": "10, Советская улица, Слободской, Московская область",
+                    "address": {"house_number": "10", "village": "Слободской", "state": "Московская область"}}
+        answer = mock.Mock(**{"json.return_value": [street, namesake], "raise_for_status.return_value": None})
+        with mock.patch("apps.logistics.geocode.requests.get", return_value=answer) as get:
+            assert geocode.geocode("Слободской, ул Советская, 10") is None  # середина улицы и чужая область
+            assert get.call_args.kwargs["params"]["addressdetails"] == 1
+
+    @override_settings(GEOCODER="nominatim")
+    def test_nominatim_namesake_street_in_a_suburb_of_the_city(self):
+        # Живой ответ: «Киров, улица Горького, 4» первым отдаёт Лянгасово — в 17 км от центра.
+        lyangasovo = {"lat": "58.5176672", "lon": "49.4524371",
+                      "display_name": "4, улица Горького, Лянгасово, Ленинский район, Киров, городской округ Киров, Кировская область",
+                      "address": {"house_number": "4", "suburb": "Лянгасово", "city": "Киров", "state": "Кировская область"}}
+        centre = {"lat": "58.6098367", "lon": "49.6503626",
+                  "display_name": "4, улица Горького, Ленинский район, Киров, городской округ Киров, Кировская область",
+                  "address": {"house_number": "4", "city": "Киров", "state": "Кировская область"}}
+        answer = mock.Mock(**{"json.return_value": [lyangasovo, centre], "raise_for_status.return_value": None})
+        with mock.patch("apps.logistics.geocode.requests.get", return_value=answer):
+            assert geocode.geocode("Киров, улица Горького, 4") == (58.6098367, 49.6503626)
+            assert geocode.geocode("Киров, Лянгасово, улица Горького, 4") == (58.5176672, 49.4524371)
+        two_villages = dict(lyangasovo, address=dict(lyangasovo["address"], suburb=""))
+        answer = mock.Mock(**{"json.return_value": [two_villages, centre], "raise_for_status.return_value": None})
+        with mock.patch("apps.logistics.geocode.requests.get", return_value=answer):
+            assert geocode.geocode("Киров, улица Горького, 5") is None  # два дома в разных местах — не гадаем
+
+    @override_settings(GEOCODER="2gis", DGIS_API_KEY="k")
+    def test_2gis_needs_building_in_the_same_place_and_region(self):
+        def item(kind, lat, region, city):
+            return {"type": kind, "point": {"lat": lat, "lon": 50.0},
+                    "adm_div": [{"type": "region", "name": region}, {"type": "city", "name": city}]}
+        found = {"result": {"items": [
+            item("street", 58.1, "Кировская область", "Слободской"),
+            item("building", 55.1, "Московская область", "Слободской"),
+            item("building", 58.7312, "Кировская область", "Слободской"),
+        ]}}
+        answer = mock.Mock(**{"json.return_value": found, "raise_for_status.return_value": None})
+        with mock.patch("apps.logistics.geocode.requests.get", return_value=answer) as get:
+            assert geocode.geocode("Слободской, ул Советская, 10") == (58.7312, 50.0)
+            params = get.call_args.kwargs["params"]
+            assert params["type"] == "building" and params["key"] == "k"
+            assert params["q"] == "Кировская область, Слободской, ул Советская, 10"
+
+    @override_settings(GEOCODER="dadata", DADATA_API_KEY="k")
+    def test_dadata_point_only_down_to_the_house(self):
+        def suggestion(qc_geo):
+            return [{"value": "г Слободской, ул Советская, д 10",
+                     "data": {"geo_lat": "58.7312", "geo_lon": "50.1668", "qc_geo": qc_geo}}]
+        for qc_geo, expected in (("0", (58.7312, 50.1668)), ("1", (58.7312, 50.1668)), ("2", None), ("4", None)):
+            with mock.patch("apps.hub.address.DaDataClient._fetch", return_value=suggestion(qc_geo)):
+                assert geocode._dadata("Слободской, ул Советская, 10") == expected, qc_geo
+
+    @override_settings(GEOCODER="dadata", DADATA_API_KEY="k")
+    def test_dadata_gets_the_trip_place_when_address_has_none(self):
+        with mock.patch("apps.hub.address.DaDataClient._fetch", return_value=[]) as fetch:
+            geocode._dadata("ул Ленина, 3", hint="Слободской")
+        assert fetch.call_args.args[0] == "Слободской, ул Ленина, 3"
 
     @override_settings(GEOCODER="nominatim")
     def test_address_without_settlement_is_not_guessed(self):
@@ -472,3 +535,33 @@ class GeocodeTests(TestCase):
         assert result == {"found": 1, "not_found": 0, "remaining": 0}
         assert float(TripStop.objects.get().site.latitude) == 58.73
         assert StopStatus.PLANNED == TripStop.objects.get().status
+
+
+@override_settings(GEOCODER="nominatim")
+class RelocateSitesTests(TestCase):
+    def test_moves_far_points_and_keeps_close_ones(self):
+        from io import StringIO
+
+        from django.core.management import call_command
+
+        _, lead = make_user("lead@ei.test", Role.OWNER, "09", "Старший С. С.")
+        trip = Trip.objects.create(title="Тест", lead=lead, destination="Слободской")
+        far = service.add_stop(trip, service.StopInput(address="ул Советская, 10", latitude=58.60, longitude=49.60)).site
+        near = service.add_stop(trip, service.StopInput(address="ул Ленина, 1", latitude=58.7312, longitude=50.1668)).site
+        lost = service.add_stop(trip, service.StopInput(address="ул Мира, 2", latitude=58.0, longitude=50.0)).site
+        answers = {"ул Советская, 10": (58.7312, 50.1668), "ул Ленина, 1": (58.7313, 50.1669), "ул Мира, 2": None}
+        with mock.patch("apps.logistics.geocode.geocode", side_effect=lambda a, h: answers[a]) as found, \
+                mock.patch("apps.logistics.management.commands.relocate_sites.time.sleep"):
+            call_command("relocate_sites", stdout=StringIO())  # без --apply ничего не пишет
+            far.refresh_from_db()
+            assert float(far.latitude) == 58.60
+            out = StringIO()
+            call_command("relocate_sites", "--apply", stdout=out)
+        assert found.call_args.args[1] == "Слободской"
+        far.refresh_from_db()
+        near.refresh_from_db()
+        lost.refresh_from_db()
+        assert (float(far.latitude), float(far.longitude)) == (58.7312, 50.1668)
+        assert float(near.latitude) == 58.7312  # с телефона у дома — не трогаем
+        assert float(lost.latitude) == 58.0  # не подтверждена, но без --clear-unconfirmed остаётся
+        assert "перенесено: 1" in out.getvalue()
